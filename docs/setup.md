@@ -117,6 +117,13 @@ cd backend && npm install && npm run dev
 npm install            # frontend + packages/shared + apps/mobile
 npm run dev:web        # = npm run dev --workspace=frontend
 ```
+**Linux: `npm run dev:web` -> `Cannot find module '@tailwindcss/oxide-linux-x64-gnu'`** — `package-lock.json`   
+generated on macOS can omit Linux optional native bindings (`npm/cli#4828`). Install the   
+missing binary locally without modifying the lockfile (match the `@tailwindcss/oxide`      
+version in `package-lock.json`):   
+                                                        
+```bash                                                                                    
+npm install --no-save --workspace=frontend @tailwindcss/oxide-linux-x64-gnu@4.3.3  
 
 Open **http://localhost:5173**.
 

@@ -33,18 +33,18 @@ The example file annotates every variable as **[REQUIRED]**, **[SECRET]**,
 
 Key variables (all defined in the root `.env`):
 
-| Group | Variables |
-|-------|-----------|
-| Database | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_POOL_SIZE` |
-| Object storage | `MINIO_ENDPOINT`, `MINIO_PORT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET`, `MINIO_SECURE` |
-| Auth | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` |
-| OAuth | `GOOGLE_CLIENT_ID`/`SECRET`, `GITHUB_CLIENT_ID`/`SECRET` |
-| Email | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` |
-| CORS | `CORS_ORIGINS`, `TRUSTED_ORIGINS` |
-| AI (backend) | `AI_SERVICE_URL`, `AI_CLIP_MIN_SIM`, `AI_YOLO_MIN_CONF` |
-| AI (service) | `AI_EMBED_PROVIDER`, `AI_OBJECT_PROVIDER`, `AI_CLIP_*`, `AI_YOLO_*` |
-| Frontend | `VITE_API_URL` (or `VITE_API_BASE_URL`) |
-| Production | `PUBLIC_API_BASE_URL`, `PUBLIC_API_BASE_URL_ROOT` |
+| Group           | Variables                                                                                              |
+|-----------------|--------------------------------------------------------------------------------------------------------|
+| Database        | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_POOL_SIZE`                              |
+| Object storage  | `MINIO_ENDPOINT`, `MINIO_PORT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET`, `MINIO_SECURE` |
+| Auth            | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`                                                                |
+| OAuth           | `GOOGLE_CLIENT_ID`/`SECRET`, `GITHUB_CLIENT_ID`/`SECRET`                                               |
+| Email           | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`                         |
+| CORS            | `CORS_ORIGINS`, `TRUSTED_ORIGINS`                                                                      |
+| AI (backend)    | `AI_SERVICE_URL`, `AI_CLIP_MIN_SIM`, `AI_YOLO_MIN_CONF`                                                |
+| AI (service)    | `AI_EMBED_PROVIDER`, `AI_OBJECT_PROVIDER`, `AI_CLIP_*`, `AI_YOLO_*`                                    |
+| Frontend        | `VITE_API_URL` (or `VITE_API_BASE_URL`)                                                                |
+| Production      | `PUBLIC_API_BASE_URL`, `PUBLIC_API_BASE_URL_ROOT`                                                      |
 
 > **`.env` must be readable by every tool, including the Better Auth CLI.** The CLI
 > runs from `backend/` and reads `backend/.env`, so create a symlink (or copy):

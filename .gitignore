@@ -76,3 +76,5 @@ database/datasets/**/.DS_Store
 
 # Thesis report (LaTeX) — local only
 docs/thesis/
+# ── Archify (generated architecture diagrams) ──
+.archify/

@@ -1,0 +1,36 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+
+actor "User" as User
+actor "Developer" as Dev
+actor "AI Service\n(CLIP / YOLO / DINOv3)" as AI
+
+User <|-- Dev
+
+rectangle "Media Library & AI Search" {
+    usecase "Upload Photos / Videos" as UC1
+    usecase "Import Media\n(Google Takeout)" as UC2
+    usecase "Browse Gallery, Favorites & Labels" as UC3
+    usecase "Move to Trash & Restore" as UC4
+    usecase "Background Feature Extraction & Detection" as UC5
+    usecase "Semantic & Object Search\n(CLIP / YOLO26)" as UC6
+    usecase "Find Similar Photos (DINOv3)" as UC7
+    usecase "Inspect AI Detections & Metadata\n(Developer Mode)" as UC8
+}
+
+User -- UC1
+User -- UC2
+User -- UC3
+User -- UC4
+User -- UC6
+User -- UC7
+
+Dev -- UC8
+
+UC1 ..> UC5 : <<include>>
+UC2 ..> UC5 : <<include>>
+UC5 -- AI
+UC6 -- AI
+UC7 -- AI
+@enduml

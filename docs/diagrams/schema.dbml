@@ -1,0 +1,617 @@
+// ==========================================================
+// schema.dbml — The Next Gallery
+// SINH TỰ ĐỘNG từ DB (schema.sql + migrate.js) — đừng sửa tay. Paste vào
+// https://dbdiagram.io để vẽ ERD. Note = COMMENT trong schema.sql.
+// 4 bảng đầu (user/session/account/verification) do Better Auth quản lý.
+// ==========================================================
+
+Project "The Next Gallery" {
+  database_type: 'PostgreSQL'
+  Note: 'AI-powered gallery web & mobile application (CLIP semantic search, YOLO26 object detection, DINOv3 similarity, 17-tag classification, non-destructive edits, Moments, Albums, P2P/Relay Transfers, Takeout Import).'
+}
+
+Enum media_type {
+  photo
+  video
+}
+
+Table user {
+  id "text" [pk]
+  name "text" [not null]
+  email "text" [not null, unique]
+  emailVerified "boolean" [not null]
+  image "text"
+  createdAt "timestamptz" [not null, default: `CURRENT_TIMESTAMP`]
+  updatedAt "timestamptz" [not null, default: `CURRENT_TIMESTAMP`]
+  role "text" [note: 'Admin plugin của Better Auth — vd "admin" | "user". Quyết định quyền truy cập các tính năng quản trị.']
+  banned "boolean"
+  banReason "text"
+  banExpires "timestamptz"
+
+  Note: 'Tài khoản người dùng, quản lý bởi Better Auth. Có role/banned/banReason/banExpires vì Admin plugin đang được bật.'
+}
+
+Table session {
+  id "text" [pk]
+  expiresAt "timestamptz" [not null]
+  token "text" [not null, unique]
+  createdAt "timestamptz" [not null, default: `CURRENT_TIMESTAMP`]
+  updatedAt "timestamptz" [not null]
+  ipAddress "text"
+  userAgent "text"
+  userId "text" [not null, note: 'FK tới user.id — chú ý tên cột camelCase (userId, không phải user_id) vì đây là bảng Better Auth, khác convention snake_case của các bảng app bên dưới.']
+  impersonatedBy "text"
+
+  Note: 'Phiên đăng nhập (Better Auth session).'
+}
+
+Table account {
+  id "text" [pk]
+  accountId "text" [not null]
+  providerId "text" [not null, note: 'Provider đăng nhập, vd "credential" (email/password) hoặc "google", "github"...']
+  userId "text" [not null]
+  accessToken "text"
+  refreshToken "text"
+  idToken "text"
+  accessTokenExpiresAt "timestamptz"
+  refreshTokenExpiresAt "timestamptz"
+  scope "text"
+  password "text" [note: 'Hash password, chỉ có giá trị khi providerId = credential.']
+  createdAt "timestamptz" [not null, default: `CURRENT_TIMESTAMP`]
+  updatedAt "timestamptz" [not null]
+  issuer "text"
+
+  Note: 'Thông tin xác thực / liên kết OAuth của user (Better Auth account).'
+}
+
+Table verification {
+  id "text" [pk]
+  identifier "text" [not null]
+  value "text" [not null]
+  expiresAt "timestamptz" [not null]
+  createdAt "timestamptz" [not null, default: `CURRENT_TIMESTAMP`]
+  updatedAt "timestamptz" [not null, default: `CURRENT_TIMESTAMP`]
+
+  Note: 'Token xác thực email / reset mật khẩu (Better Auth verification).'
+}
+
+Table media {
+  id "uuid" [pk, default: `gen_random_uuid()`]
+  user_id "text" [not null, note: 'Chủ sở hữu file, FK tới bảng "user" của Better Auth. 1 user có nhiều media (1-n).']
+  media_type media_type [not null, default: `'photo'::media_type`, note: 'photo | video — quyết định các cột duration/fps/video_codec có giá trị hay NULL.']
+  original_filename "varchar(255)"
+  caption "text"
+  taken_at "timestamptz"
+  width "integer"
+  height "integer"
+  duration_seconds "numeric(10,3)" [note: 'Chỉ có giá trị khi media_type = video (ràng buộc bởi chk_video_duration). NULL với ảnh.']
+  fps "real"
+  video_codec "varchar(50)"
+  thumbnail_object "text" [note: 'Object key trên MinIO của ảnh đại diện — cỡ trung (400px), dùng làm thumbnail lớn / fallback cho ảnh và video.']
+  minio_object "text" [not null]
+  minio_bucket "varchar(100)" [default: `'gallery'::character varying`]
+  file_ext "varchar(20)"
+  mime_type "varchar(100)"
+  file_size_kb "integer"
+  decor_data "jsonb" [note: 'Metadata filter/sticker/khung áp dụng lúc chụp (từ tính năng Moments). Không phải kết quả AI, chỉ là cấu hình chỉnh sửa.']
+  extra_data "jsonb" [note: 'Cột JSONB dự phòng — nơi phase AI sau này có thể lưu thêm dữ liệu linh hoạt mà không cần ALTER TABLE.']
+  created_at "timestamptz" [default: `now()`]
+  updated_at "timestamptz" [default: `now()`]
+  thumbnail_small_object "text" [note: 'Object key trên MinIO của bản resize nhỏ (200px) dùng cho lưới ảnh (grid) — nhẹ và tải nhanh. NULL với dữ liệu cũ thì fallback về thumbnail_object.']
+  deleted_at "timestamptz" [note: 'Mốc soft-delete. NULL = file đang hiển thị bình thường ở Gallery. Khác NULL = file nằm trong Thùng rác (deleted_at là thời điểm xoá), vẫn còn nguyên trên MinIO để có thể khôi phục; chỉ bị gỡ object khi xoá vĩnh viễn.']
+  is_favorite "boolean" [not null, default: `false`]
+  yolo_processed_at "timestamptz" [note: 'Thời điểm ảnh chạy xong YOLO object detection (NULL = chưa chạy). Khác với việc có detection hay không — ảnh không có object vẫn được set để backfill không lặp vô hạn.']
+  display_object "text" [note: 'Object key trên MinIO của bản xem (WebP, cạnh dài ≤2048px, giữ tỉ lệ) — lightbox hiển thị bản này thay vì file gốc; cũng là ảnh đưa cho CLIP/YOLO/DINO. Với video là poster (1 khung hình cắt bằng ffmpeg).']
+  full_object "text" [note: 'Object key trên MinIO của bản WebP độ phân giải gốc — CHỈ cho ảnh HEIC/HEIF. Tạo khi người dùng bấm "Bản gốc"/phóng to trong lightbox.']
+  content_sha256 "char(64)" [note: 'SHA-256 (hex) của file gốc lúc upload. Upload / import trùng hash (kể cả ảnh trong Thùng rác) trả về ảnh cũ thay vì tạo bản mới.']
+  latitude "double precision" [note: 'Vĩ độ chụp (WGS84), lấy từ EXIF GPS hoặc importer (Google Takeout geoData). NULL = không có.']
+  longitude "double precision" [note: 'Kinh độ chụp (WGS84), lấy từ EXIF GPS hoặc importer (Google Takeout geoData). NULL = không có.']
+  motion_object "text" [note: 'Object key trên MinIO của video ngắn đi kèm Live Photo / Motion Photo (không phải 1 media riêng).']
+  thumbnail_fit_object "text" [note: 'Object key trên MinIO của bản giữ tỉ lệ (cao 480px, rộng ≤1440px, WebP) cho lưới justified kiểu Google Photos.']
+
+  indexes {
+    (user_id, minio_object) [unique]
+  }
+
+  Note: 'File gốc (ảnh/video) đã upload lên MinIO. Là bảng trung tâm — mọi bảng khác (album_media, moments, moment_reactions) chỉ tham chiếu media_id, không copy lại thông tin file.'
+}
+
+Table albums {
+  id "uuid" [pk, default: `gen_random_uuid()`]
+  user_id "text" [not null, note: 'Chủ sở hữu album (owner gốc). Không đại diện cho tất cả người có quyền truy cập — xem thêm album_members.']
+  name "varchar(255)" [not null]
+  description "text"
+  cover_media_id "uuid" [note: 'Ảnh/video đại diện hiển thị ở ngoài danh sách album. NULL = FE tự lấy media mới nhất làm cover.']
+  is_shared "boolean" [default: `false`, note: 'Cờ tiện lợi để query nhanh "album nào đang được share" mà không cần JOIN album_members mỗi lần — nên đồng bộ = true khi có record đầu tiên trong album_members.']
+  created_at "timestamptz" [default: `now()`]
+  updated_at "timestamptz" [default: `now()`]
+  kind "varchar(10)" [not null, default: `'manual'::character varying`, note: 'manual = danh sách ảnh cố định (album_media) | smart = truy vấn AI lưu lại (smart_rule).']
+  smart_rule "jsonb" [note: 'Quy tắc album thông minh (khi kind = smart): {"type":"tags","tags":[...],"minConfidence":...} hoặc {"type":"query","query":"..."}.']
+
+  Note: 'Bộ sưu tập do user tạo để tổ chức media. Chủ sở hữu (user_id) luôn có toàn quyền; muốn chia sẻ cho người khác thì thêm record vào album_members.'
+}
+
+Table album_media {
+  id "uuid" [pk, default: `gen_random_uuid()`]
+  album_id "uuid" [not null]
+  media_id "uuid" [not null]
+  position "integer" [note: 'Thứ tự hiển thị trong album, tự set khi user kéo-thả sắp xếp lại. NULL = mặc định sort theo added_at.']
+  added_at "timestamptz" [default: `now()`]
+  added_by "text" [note: 'User đã thêm media vào album (album cộng tác: editor chỉ gỡ được ảnh mình thêm). ON DELETE SET NULL.']
+
+  indexes {
+    (album_id, media_id) [unique]
+  }
+
+  Note: 'Bảng nối n-n giữa albums và media. Không có bảng này thì 1 media chỉ thuộc được 1 album duy nhất (1-n) — có bảng này thì 1 media thả được vào nhiều album (vd vừa trong "Du lịch 2026" vừa trong "Bạn bè").'
+}
+
+Table album_members {
+  id "uuid" [pk, default: `gen_random_uuid()`]
+  album_id "uuid" [not null]
+  user_id "text" [not null]
+  role "varchar(20)" [not null, default: `'viewer'::character varying`, note: 'owner | editor | viewer — owner thường trùng với albums.user_id, thêm ở đây để query quyền thống nhất 1 chỗ thay vì check riêng 2 nơi.']
+  invited_at "timestamptz" [default: `now()`]
+  accepted_at "timestamptz" [note: 'NULL = lời mời đang chờ (pending invite), có giá trị = user đã chấp nhận tham gia album.']
+
+  indexes {
+    (album_id, user_id) [unique]
+  }
+
+  Note: 'Album cộng tác: ai (ngoài owner) được quyền xem/sửa album này. Bảng nối n-n giữa albums và user, có thêm role/accepted_at để quản lý lời mời.'
+}
+
+Table share_links {
+  id "uuid" [pk, default: `gen_random_uuid()`]
+  token "varchar(64)" [not null, unique, note: 'Chuỗi random duy nhất dùng trong URL public, vd gallery.app/s/{token}. Phải random đủ dài để không đoán được (tránh brute-force truy cập trái phép).']
+  created_by_user_id "text" [not null]
+  album_id "uuid" [note: 'Chia sẻ nguyên 1 album. Loại trừ lẫn nhau về mặt logic với media_id (thường chỉ set 1 trong 2, ràng buộc chk_share_target chỉ yêu cầu ít nhất 1 cái có giá trị).']
+  media_id "uuid" [note: 'Chia sẻ 1 file lẻ, không phải cả album.']
+  permission "varchar(20)" [not null, default: `'view'::character varying`]
+  expires_at "timestamptz"
+  max_views "integer"
+  view_count "integer" [not null, default: `0`]
+  created_at "timestamptz" [default: `now()`]
+
+  Note: 'Link chia sẻ công khai (kiểu Google Photos share link) — khác album_members ở chỗ người nhận KHÔNG cần có tài khoản trong hệ thống, chỉ cần link + token.'
+}
+
+Table friendships {
+  id "uuid" [pk, default: `gen_random_uuid()`]
+  requester_id "text" [not null, note: 'Người gửi lời mời kết bạn.']
+  addressee_id "text" [not null, note: 'Người nhận lời mời. Khi FE query "bạn bè của tôi", phải check cả 2 chiều: WHERE (requester_id = :me OR addressee_id = :me) AND status = \'accepted\'.']
+  status "varchar(20)" [not null, default: `'pending'::character varying`, note: 'pending | accepted | blocked.']
+  created_at "timestamptz" [default: `now()`]
+  responded_at "timestamptz"
+
+  indexes {
+    (requester_id, addressee_id) [unique]
+  }
+
+  Note: 'Vòng bạn bè giữa 2 user, dùng để quyết định ai thấy moment của ai (visibility = circle). Quan hệ 2 chiều được lưu 1 row duy nhất (không lưu 2 lần A-B và B-A).'
+}
+
+Table moments {
+  id "uuid" [pk, default: `gen_random_uuid()`]
+  user_id "text" [not null]
+  media_id "uuid" [note: 'Ảnh/video của moment single (duo/trio: NULL). ON DELETE SET NULL: xoá vĩnh viễn ảnh thì moment vẫn còn và card hiện "Ảnh đã bị xoá".']
+  caption "text"
+  visibility "varchar(20)" [not null, default: `'circle'::character varying`, note: 'circle (chỉ bạn bè trong friendships) | public | private.']
+  expires_at "timestamptz" [note: 'Dự phòng, chưa dùng (story mode chưa implement).']
+  created_at "timestamptz" [default: `now()`]
+  template "varchar(30)" [not null, default: `'single'::character varying`, note: 'single = 1 ảnh dọc (cũ). duo_square = 2 ảnh vuông ghép ngang (2 người cùng chụp). trio_wide = 3 ảnh ngang (3 người). Draft chưa đủ slot tự huỷ sau 24h và không hiện ở feed.']
+  framing "jsonb" [note: 'Khung ảnh của moment single: { x, y } = tâm vùng hiện (0–1, theo ảnh), zoom 1–3. NULL = cắt giữa, không zoom.']
+
+  Note: 'Khoảnh khắc chụp/quay nhanh gửi cho vòng bạn bè (kiểu Locket). single: tham chiếu đúng 1 media_id. duo_square/trio_wide: media_id NULL, ảnh nằm trong moment_collab (mỗi người 1 slot, connect thành 1 moment).'
+}
+
+Table moment_reactions {
+  id "uuid" [pk, default: `gen_random_uuid()`]
+  moment_id "uuid" [not null]
+  user_id "text" [not null]
+  reaction_emoji "varchar(10)" [not null]
+  created_at "timestamptz" [default: `now()`]
+
+  indexes {
+    (moment_id, user_id) [unique]
+  }
+
+  Note: 'Reaction emoji theo moment kiểu Locket. UNIQUE(moment_id, user_id) nghĩa là 1 người chỉ react được 1 lần cho mỗi moment — đổi ý thì phải UPDATE record cũ, không insert thêm.'
+}
+
+Table moment_collab {
+  id "uuid" [pk, default: `gen_random_uuid()`]
+  moment_id "uuid" [not null]
+  slot_index "integer" [not null, note: 'Vị trí slot trong template (0 = ảnh trái/trên, sau đó sang phải). Số lượng slot theo template được giữ ở tầng service; DB chặn slot_index âm + trùng.']
+  user_id "text" [not null]
+  media_id "uuid" [note: 'Ảnh/video người này chọn cho slot. NULL = slot trống (draft). ON DELETE SET NULL: xoá media tự động bỏ slot đó, moment trở về draft.']
+  filled_at "timestamptz" [note: 'Thời điểm slot được điền ảnh. NULL = đang chờ. Moment chỉ xuất hiện ở feed khi MỌI slot có filled_at.']
+  created_at "timestamptz" [default: `now()`]
+  framing "jsonb" [note: 'Khung ảnh trong ô: { x, y } = tâm vùng hiện (0–1), zoom 1–3. NULL = cắt giữa.']
+  declined_at "timestamptz" [note: 'Người được mời bấm Từ chối: ô giữ nguyên (moment vẫn là draft, không vào feed với ô trống).']
+
+  indexes {
+    (moment_id, slot_index) [unique]
+  }
+
+  Note: 'Slot ảnh từng người trong moment template (duo_square/trio_wide). Mỗi row = 1 người + 1 ô ảnh lắp vào template chung. self-fill: creator chiếm mọi slot. collab: vòng bạn được mời điền ảnh của họ.'
+}
+
+Table moment_memes {
+  id "uuid" [pk, default: `gen_random_uuid()`]
+  moment_id "uuid" [not null]
+  user_id "text" [not null]
+  image_url "text" [note: 'URL nguồn memegen.link lúc render — chỉ dùng làm fallback cho meme tạo trước khi lưu MinIO (image_object NULL).']
+  template_id "varchar(64)" [note: 'ID template trên nguồn meme (memegen.link) dùng để render — để đối chiếu/ghi chú nguồn gốc meme.']
+  caption "text" [note: 'Ghi chú tùy chọn của người đăng hiển thị dưới ảnh meme. NULL = không có.']
+  created_at "timestamptz" [default: `now()`]
+  image_object "text" [note: 'Object key ảnh meme trong MinIO (moments/<momentId>/memes/<memeId>.<ext>). Backend stream qua endpoint có kiểm quyền.']
+
+  Note: 'Meme "thả" lên 1 moment — kiểu bình luận ảnh ở mặt sau thẻ khi lật. Mỗi row = 1 meme của 1 user trên 1 moment, gồm ảnh đã lưu ở MinIO + caption tùy chọn.'
+}
+
+Table meme_reactions {
+  meme_id "uuid" [not null, note: 'Meme được tim. Xóa meme → xóa luôn các tim (CASCADE).']
+  user_id "text" [not null, note: 'User tim meme. Xóa user → tim tự gỡ (CASCADE).']
+  created_at "timestamptz" [default: `now()`]
+
+  indexes {
+    (meme_id, user_id) [pk]
+  }
+
+  Note: 'Tim (heart) của user trên 1 meme — mỗi row = 1 lần tim của 1 user (PK đôi chống trùng).'
+}
+
+Table media_embeddings {
+  media_id "uuid" [pk]
+  user_id "text" [not null]
+  model "varchar(100)" [not null, note: 'Tên model đã tạo embedding (vd ViT-B-32). Lưu lại để biết vector tương thích với text encoder nào khi search.']
+  embedding "vector(512)" [not null, note: 'Vector CLIP 512 chiều (đã chuẩn hoá L2). Query dùng 1 - (embedding <=> $query) để tính cosine similarity.']
+  created_at "timestamptz" [default: `now()`]
+  updated_at "timestamptz" [default: `now()`]
+
+  Note: 'Embedding CLIP (OpenCLIP) của từng ảnh — phục vụ semantic search. Mỗi media tối đa 1 embedding; xoá media thì embedding tự xoá theo (CASCADE).'
+}
+
+Table developer_requests {
+  id "uuid" [pk, default: `gen_random_uuid()`]
+  user_id "text" [not null, unique]
+  status "varchar(20)" [not null, default: `'pending'::character varying`, note: 'pending | approved | rejected. Approved = user được phép bật Developer Mode.']
+  message "text"
+  reviewed_by "text" [note: 'Admin đã duyệt (FK "user".id). NULL khi còn pending hoặc admin đã bị xoá.']
+  reviewed_at "timestamptz"
+  created_at "timestamptz" [default: `now()`]
+  updated_at "timestamptz" [default: `now()`]
+
+  Note: 'Yêu cầu bật Developer Mode. User tự đăng ký (status=pending), admin duyệt approve/reject. Chỉ approved mới bật được Developer Mode.'
+}
+
+Table media_detections {
+  id "uuid" [pk, default: `gen_random_uuid()`]
+  media_id "uuid" [not null]
+  user_id "text" [not null]
+  class_name "varchar(80)" [not null, note: 'Tên class COCO (80 class) do YOLO trả về, vd person/dog/car.']
+  confidence "real" [not null]
+  bbox "real[]" [not null, note: 'Bounding box [x1,y1,x2,y2] đã chuẩn hoá 0–1 để client scale theo ảnh hiển thị.']
+  model "varchar(100)" [not null, note: 'Model tạo ra detection (vd yolo26n). Đổi model thì backfill lại và có thể filter theo model.']
+  created_at "timestamptz" [default: `now()`]
+
+  indexes {
+    (media_id, model, class_name, confidence, bbox) [unique]
+  }
+
+  Note: 'Object detection YOLO26 trên từng ảnh — phục vụ search theo đối tượng và hiển thị tag/bbox (Developer Mode). Xoá media → detection tự xoá (CASCADE).'
+}
+
+Table media_dino_embeddings {
+  media_id "uuid" [pk]
+  user_id "text" [not null]
+  model "varchar(100)" [not null]
+  embedding "vector(384)" [not null, note: 'Vector DINOv3 ViT-S/16 384 chiều (đã chuẩn hoá L2). Chỉ so với row cùng model.']
+  created_at "timestamptz" [default: `now()`]
+  updated_at "timestamptz" [default: `now()`]
+
+  Note: 'Descriptor DINOv3 (pooler_output/CLS) của từng ảnh — phục vụ tìm ảnh tương tự. Mỗi media tối đa 1 row; xoá media thì tự xoá theo (CASCADE).'
+}
+
+Table media_tags {
+  media_id "uuid" [not null]
+  user_id "text" [not null]
+  tag "varchar(40)" [not null]
+  confidence "real" [not null]
+  threshold "real" [not null]
+  model "varchar(160)" [not null]
+  created_at "timestamptz" [default: `now()`]
+
+  indexes {
+    (media_id, tag) [pk]
+  }
+
+  Note: 'Xác suất 17 tag nội dung của từng ảnh (1 row / ảnh / tag). Xoá media thì tự xoá theo (CASCADE).'
+}
+
+Table user_labels {
+  id "uuid" [pk, default: `gen_random_uuid()`]
+  user_id "text" [not null]
+  name "varchar(40)"
+  color "varchar(16)" [not null, default: `'slate'::character varying`]
+  position "integer" [not null, default: `0`]
+  created_at "timestamptz" [default: `now()`]
+  preset "varchar(20)" [note: 'Key nhãn gợi ý mặc định (khi có giá trị, name = NULL để FE tự dịch theo ngôn ngữ i18n).']
+
+  Note: 'Nhãn cá nhân do user tự đặt ("Cần chỉnh sửa", "In ảnh"…), độc lập với media.is_favorite. Trang Yêu thích = ảnh có tim HOẶC có nhãn.'
+}
+
+Table media_user_labels {
+  label_id "uuid" [not null]
+  media_id "uuid" [not null]
+  created_at "timestamptz" [default: `now()`]
+
+  indexes {
+    (label_id, media_id) [pk]
+  }
+
+  Note: 'Bảng nối n-n giữa user_labels và media (1 ảnh gắn nhiều nhãn cá nhân).'
+}
+
+Table user_label_seeds {
+  user_id "text" [pk]
+  created_at "timestamptz" [default: `now()`]
+
+  Note: 'Đánh dấu user đã được seed bộ nhãn gợi ý ban đầu (tránh tạo lại nếu user chủ động xoá hết nhãn).'
+}
+
+Table transfers {
+  id "uuid" [pk, default: `gen_random_uuid()`]
+  sender_id "text" [not null]
+  kind "varchar(10)" [not null, note: 'link (ai có link/QR/mã đều nhận, không cần đăng nhập) | direct (gửi thẳng bạn bè).']
+  token_hash "char(64)" [unique, note: 'Chỉ lưu SHA-256 hash — token + khoá giải mã nằm trong #fragment của link, không bao giờ tới server.']
+  code "varchar(8)" [note: 'Mã 6 ký tự nhập tay để nhận file (hết hạn sau 10 phút theo code_expires_at).']
+  code_expires_at "timestamptz"
+  max_receivers "integer"
+  expires_at "timestamptz" [not null, note: 'Thời điểm phiên gửi hết hạn (mặc định now() + 1 ngày).']
+  revoked_at "timestamptz"
+  purged_at "timestamptz"
+  created_at "timestamptz" [default: `now()`]
+
+  Note: 'Phiên gửi file (Quick Send): P2P WebRTC DataChannel (STUN/TURN) hoặc relay mã hoá AES-GCM qua MinIO (giữ 1 ngày). link = công khai qua link/QR/mã 6 số; direct = gửi thẳng bạn bè.'
+}
+
+Table transfer_files {
+  id "uuid" [pk, default: `gen_random_uuid()`]
+  transfer_id "uuid" [not null]
+  position "integer" [not null]
+  name "varchar(255)" [not null]
+  size "bigint" [not null]
+  mime "varchar(100)" [not null]
+  media_id "uuid" [note: 'NULL = file từ máy người gửi; có giá trị = ảnh/video có sẵn trong thư viện.']
+  thumb "text" [note: 'Thumbnail ≤160px đã mã hoá (base64) để hiển thị xem trước trước khi tải.']
+  relay_parts "integer" [not null, default: `0`, note: 'Số part (4 MiB/part) đã upload lên MinIO relay.']
+
+  Note: 'Danh sách file trong 1 phiên gửi (transfers). Có thể là file mới từ máy người gửi (media_id NULL) hoặc ảnh có sẵn trong thư viện.'
+}
+
+Table transfer_relay_parts {
+  file_id "uuid" [not null]
+  part "integer" [not null]
+  size "integer" [not null]
+
+  indexes {
+    (file_id, part) [pk]
+  }
+
+  Note: 'Theo dõi từng part 4 MiB đã mã hoá AES-GCM lưu tạm trên MinIO (transfers/<id>/<fileId>/<part>) khi không kết nối được P2P.'
+}
+
+Table transfer_recipients {
+  id "uuid" [pk, default: `gen_random_uuid()`]
+  transfer_id "uuid" [not null]
+  user_id "text"
+  guest_id "varchar(64)"
+  display_name "varchar(100)"
+  wrapped_keys "jsonb" [note: 'Khoá phiên được bọc bằng ECDH P-256 cho từng thiết bị của người nhận (bạn bè).']
+  status "varchar(12)" [not null, default: `'pending'::character varying`, note: 'pending | receiving | done | failed | declined.']
+  via "varchar(8)" [note: 'Đường dữ liệu thực tế: p2p (trực tiếp) · turn (WebRTC qua TURN) · relay (server, mã hoá) · server (ảnh thư viện) · copy (server copy vào thư viện) — số liệu so sánh cho luận văn.']
+  bytes "bigint" [not null, default: `0`]
+  created_at "timestamptz" [default: `now()`]
+  started_at "timestamptz"
+  finished_at "timestamptz"
+  access_hash "char(64)" [unique, note: 'SHA-256 token riêng cấp cho khách khi nhập mã 6 số để truy cập phiên.']
+
+  Note: 'Người nhận của 1 phiên gửi: bạn bè (user_id) hoặc khách vãng lai (guest_id). Lưu trạng thái nhận, khoá bọc ECDH và đường truyền thực tế.'
+}
+
+Table user_device_keys {
+  user_id "text" [not null]
+  device_id "varchar(64)" [not null]
+  public_key "jsonb" [not null]
+  last_seen_at "timestamptz" [default: `now()`]
+
+  indexes {
+    (user_id, device_id) [pk]
+  }
+
+  Note: 'Khoá công khai ECDH P-256 (JWK) của từng thiết bị người dùng để bọc khoá phiên khi gửi file trực tiếp (khoá riêng lưu trong IndexedDB trình duyệt).'
+}
+
+Table media_edits {
+  media_id "uuid" [pk]
+  recipe "jsonb" [not null, note: 'Công thức chỉnh {v, exposure…vignette, sharpen, clarity, grain, fade, lut, lutAmount, rotate, flip, straighten, aspect, crop} — mở lại editor sẽ khôi phục đúng các thanh trượt.']
+  display_object "text" [not null]
+  thumbnail_object "text" [not null]
+  thumbnail_small_object "text" [not null]
+  updated_at "timestamptz" [not null, default: `now()`, note: 'Lần lưu cuối — đưa vào URL thumbnail (v=…) để trình duyệt bỏ bản cache cũ (thumbnail trả immutable).']
+  thumbnail_fit_object "text"
+  width "integer" [note: 'Rộng (px) của ảnh đã chỉnh do server đọc từ file nhận được — danh sách media trả kích thước này thay cho media.width (khung cắt / xoay đổi tỉ lệ).']
+  height "integer"
+
+  Note: 'Chỉnh ảnh không phá huỷ (non-destructive): lưu công thức chỉnh + các bản resize đã chỉnh do trình duyệt render (WebGL). File gốc và bản resize gốc trên media KHÔNG đổi; xoá row = về ảnh gốc. AI (CLIP/YOLO/DINO) vẫn chạy trên ảnh gốc.'
+}
+
+Table import_sessions {
+  id "uuid" [pk, default: `gen_random_uuid()`]
+  user_id "text" [not null]
+  source "varchar(20)" [not null]
+  client "varchar(10)" [not null]
+  status "varchar(10)" [not null, default: `'running'::character varying`]
+  plan "jsonb" [not null, default: `'{}'::jsonb`, note: 'Số liệu lúc xem trước (media, videos, albums, duplicates, missingJson, skipped, existing) — để so với kết quả.']
+  skipped_existing "integer" [not null, default: `0`]
+  failures "jsonb" [not null, default: `'[]'::jsonb`, note: 'Tối đa 500 mục [{ path, reason }] (reason: badFile | network | unreadable) — client gửi khi cập nhật / kết thúc.']
+  started_at "timestamptz" [not null, default: `now()`]
+  finished_at "timestamptz"
+  updated_at "timestamptz" [not null, default: `now()`]
+
+  Note: 'Một lần nhập thư viện (vd Google Takeout) từ web / mobile — báo cáo + lịch sử. Số ảnh đã nhập / trùng đếm từ import_session_media (server ghi khi upload kèm meta.importId); client chỉ báo phần server không thấy: skipped_existing (đã có sẵn, không upload) và failures.'
+}
+
+Table import_session_media {
+  session_id "uuid" [not null]
+  media_id "uuid" [not null]
+  duplicate "boolean" [not null, default: `false`]
+  created_at "timestamptz" [not null, default: `now()`]
+
+  indexes {
+    (session_id, media_id) [pk]
+  }
+
+  Note: 'Ảnh upload trong một phiên import; duplicate = file trùng hash với ảnh đã có (không tạo bản mới).'
+}
+
+Table notifications {
+  id "uuid" [pk, default: `gen_random_uuid()`]
+  user_id "text" [not null]
+  type "varchar(40)" [not null, note: 'moment_deleted = ai đó (người tạo / người tham gia) đã xoá moment mình cùng đăng · moment_declined = người được mời từ chối ghép ảnh vào moment của mình. payload { momentId, template, caption }.']
+  actor_id "text" [note: 'Người gây ra thông báo (vd người xoá moment). ON DELETE SET NULL: tài khoản đó bị xoá thì thông báo vẫn còn.']
+  payload "jsonb" [not null, default: `'{}'::jsonb`]
+  created_at "timestamptz" [not null, default: `now()`]
+
+  Note: 'Thông báo cho 1 người (modules/notifications). Khác toast WebSocket: còn lại khi offline, xoá được (từng cái / tất cả), tự dọn sau 30 ngày lúc đọc.'
+}
+
+Table user_luts {
+  id "uuid" [pk, default: `gen_random_uuid()`]
+  user_id "text" [not null]
+  name "varchar(60)" [not null]
+  size "smallint" [not null]
+  data "bytea" [not null]
+  created_at "timestamptz" [not null, default: `now()`]
+
+  Note: 'LUT 3D user nhập từ file .cube (editor → Look). Công thức chỉnh tham chiếu lut = \'u:<id>\'; xoá LUT không đổi ảnh đã lưu, chỉ mất look khi mở lại editor.'
+}
+
+// ── Relationships (Foreign Keys) ───────────────────────────────────────────
+Ref: session.userId > user.id [delete: cascade]
+Ref: account.userId > user.id [delete: cascade]
+
+Ref: media.user_id > user.id [delete: cascade]
+Ref: media_edits.media_id > media.id [delete: cascade]
+Ref: user_luts.user_id > user.id [delete: cascade]
+Ref: user_labels.user_id > user.id [delete: cascade]
+Ref: media_user_labels.label_id > user_labels.id [delete: cascade]
+Ref: media_user_labels.media_id > media.id [delete: cascade]
+Ref: user_label_seeds.user_id > user.id [delete: cascade]
+
+Ref: albums.user_id > user.id [delete: cascade]
+Ref: albums.cover_media_id > media.id [delete: set null]
+Ref: album_media.album_id > albums.id [delete: cascade]
+Ref: album_media.media_id > media.id [delete: cascade]
+Ref: album_media.added_by > user.id [delete: set null]
+Ref: album_members.album_id > albums.id [delete: cascade]
+Ref: album_members.user_id > user.id [delete: cascade]
+Ref: share_links.created_by_user_id > user.id [delete: cascade]
+Ref: share_links.album_id > albums.id [delete: cascade]
+Ref: share_links.media_id > media.id [delete: cascade]
+
+Ref: friendships.requester_id > user.id [delete: cascade]
+Ref: friendships.addressee_id > user.id [delete: cascade]
+Ref: moments.user_id > user.id [delete: cascade]
+Ref: moments.media_id > media.id [delete: set null]
+Ref: moment_collab.moment_id > moments.id [delete: cascade]
+Ref: moment_collab.user_id > user.id [delete: cascade]
+Ref: moment_collab.media_id > media.id [delete: set null]
+Ref: moment_reactions.moment_id > moments.id [delete: cascade]
+Ref: moment_reactions.user_id > user.id [delete: cascade]
+Ref: moment_memes.moment_id > moments.id [delete: cascade]
+Ref: moment_memes.user_id > user.id [delete: cascade]
+Ref: meme_reactions.meme_id > moment_memes.id [delete: cascade]
+Ref: meme_reactions.user_id > user.id [delete: cascade]
+Ref: notifications.user_id > user.id [delete: cascade]
+Ref: notifications.actor_id > user.id [delete: set null]
+
+Ref: media_embeddings.media_id > media.id [delete: cascade]
+Ref: media_embeddings.user_id > user.id [delete: cascade]
+Ref: media_dino_embeddings.media_id > media.id [delete: cascade]
+Ref: media_dino_embeddings.user_id > user.id [delete: cascade]
+Ref: media_detections.media_id > media.id [delete: cascade]
+Ref: media_detections.user_id > user.id [delete: cascade]
+Ref: media_tags.media_id > media.id [delete: cascade]
+Ref: media_tags.user_id > user.id [delete: cascade]
+Ref: developer_requests.user_id > user.id [delete: cascade]
+Ref: developer_requests.reviewed_by > user.id [delete: set null]
+
+Ref: transfers.sender_id > user.id [delete: cascade]
+Ref: transfer_files.transfer_id > transfers.id [delete: cascade]
+Ref: transfer_files.media_id > media.id [delete: set null]
+Ref: transfer_relay_parts.file_id > transfer_files.id [delete: cascade]
+Ref: transfer_recipients.transfer_id > transfers.id [delete: cascade]
+Ref: transfer_recipients.user_id > user.id [delete: cascade]
+Ref: user_device_keys.user_id > user.id [delete: cascade]
+
+Ref: import_sessions.user_id > user.id [delete: cascade]
+Ref: import_session_media.session_id > import_sessions.id [delete: cascade]
+Ref: import_session_media.media_id > media.id [delete: cascade]
+
+// ── Table Groups (for dbdiagram.io visual layout) ──────────────────────────
+TableGroup "Auth" [color: #64748b] {
+  user
+  session
+  account
+  verification
+}
+
+TableGroup "Media & Editing" [color: #3b82f6] {
+  media
+  media_edits
+  user_luts
+  user_labels
+  media_user_labels
+  user_label_seeds
+}
+
+TableGroup "Albums & Sharing" [color: #8b5cf6] {
+  albums
+  album_media
+  album_members
+  share_links
+}
+
+TableGroup "Moments & Social" [color: #ec4899] {
+  friendships
+  moments
+  moment_collab
+  moment_reactions
+  moment_memes
+  meme_reactions
+  notifications
+}
+
+TableGroup "AI & Search" [color: #10b981] {
+  media_embeddings
+  media_dino_embeddings
+  media_detections
+  media_tags
+  developer_requests
+}
+
+TableGroup "Quick Send (Transfers)" [color: #f59e0b] {
+  transfers
+  transfer_files
+  transfer_relay_parts
+  transfer_recipients
+  user_device_keys
+}
+
+TableGroup "Import" [color: #06b6d4] {
+  import_sessions
+  import_session_media
+}

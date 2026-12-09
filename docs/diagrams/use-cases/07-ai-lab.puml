@@ -1,0 +1,16 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+
+actor "Developer" as Dev
+
+rectangle "AI Lab & Experiments" {
+    usecase "View Experiment Results & History\n(E1–E6)" as UC1
+    usecase "Run New AI Experiment" as UC2
+    usecase "Monitor Progress & Execution Logs" as UC3
+}
+
+Dev -- UC1
+Dev -- UC2
+Dev -- UC3
+@enduml

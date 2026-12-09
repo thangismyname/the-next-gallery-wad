@@ -1,0 +1,26 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+
+actor "Sender\n(User)" as Sender
+actor "Receiver\n(User / Guest)" as Receiver
+
+rectangle "Quick Send (P2P Transfer)" {
+    usecase "Select Files from Device or Library" as UC1
+    usecase "Create Transfer Session & Share Link" as UC2
+    usecase "Direct P2P Transfer (WebRTC)" as UC3
+    usecase "Encrypted Relay Transfer" as UC4
+    usecase "Join Session & Download Files" as UC5
+}
+
+Sender -- UC1
+Sender -- UC2
+Sender -- UC3
+Sender -- UC4
+
+UC3 <.. UC4 : <<extend>>\n(when P2P is unavailable)
+
+Receiver -- UC5
+Receiver -- UC3
+Receiver -- UC4
+@enduml

@@ -1,0 +1,38 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+
+actor "Guest" as Guest
+actor "User" as User
+actor "Developer" as Dev
+actor "Admin" as Admin
+
+User <|-- Dev
+
+rectangle "The Next Gallery System" {
+    usecase "View Public Shared Album" as UC_Pub
+    usecase "Receive File via Quick Send" as UC_Recv
+    usecase "Manage Account & Profile" as UC_Auth
+    usecase "Manage Media Library" as UC_Media
+    usecase "AI Smart Search" as UC_AI
+    usecase "Manage Albums & Sharing" as UC_Album
+    usecase "Friends & Moments" as UC_Moment
+    usecase "P2P Quick Send" as UC_Send
+    usecase "Developer Mode & AI Lab" as UC_Lab
+    usecase "System Administration" as UC_Admin
+}
+
+Guest -- UC_Pub
+Guest -- UC_Recv
+
+User -- UC_Auth
+User -- UC_Media
+User -- UC_AI
+User -- UC_Album
+User -- UC_Moment
+User -- UC_Send
+
+Dev -- UC_Lab
+
+Admin -- UC_Admin
+@enduml

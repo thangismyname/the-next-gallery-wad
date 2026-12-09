@@ -1,0 +1,20 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+
+actor "User" as User
+
+rectangle "Friends & Moments" {
+    usecase "Search & Add Friends" as UC1
+    usecase "View Friends Moments Feed" as UC2
+    usecase "Post New Moment\n(Template / Photo)" as UC3
+    usecase "Join Group Moment\n(Collab / Meme)" as UC4
+    usecase "Send Reactions" as UC5
+}
+
+User -- UC1
+User -- UC2
+User -- UC3
+User -- UC4
+User -- UC5
+@enduml

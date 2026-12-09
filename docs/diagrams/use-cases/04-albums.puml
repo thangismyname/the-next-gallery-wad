@@ -1,0 +1,23 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+
+actor "User" as User
+actor "Guest" as Guest
+
+rectangle "Albums & Public Sharing" {
+    usecase "Create & Manage Albums\n(Standard / Smart Album)" as UC1
+    usecase "Add / Remove Album Media" as UC2
+    usecase "Invite Members & Manage Roles" as UC3
+    usecase "Generate Public Share Link" as UC4
+    usecase "View Album via Share Link" as UC5
+}
+
+User -- UC1
+User -- UC2
+User -- UC3
+User -- UC4
+
+Guest -- UC5
+User -- UC5
+@enduml

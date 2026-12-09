@@ -1,0 +1,24 @@
+@startuml
+left to right direction
+skinparam packageStyle rectangle
+
+actor "User" as User
+actor "Admin" as Admin
+
+rectangle "Account, Profile & Administration" {
+    usecase "Sign Up / Sign In\n(Email, Google, GitHub)" as UC1
+    usecase "Reset Password" as UC2
+    usecase "View Profile & Storage Stats" as UC3
+    usecase "Request Developer Access" as UC4
+    usecase "Approve / Reject Developer Request" as UC5
+    usecase "Manage System Users" as UC6
+}
+
+User -- UC1
+User -- UC2
+User -- UC3
+User -- UC4
+
+Admin -- UC5
+Admin -- UC6
+@enduml

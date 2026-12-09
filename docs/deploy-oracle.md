@@ -180,7 +180,7 @@ Backend dùng API S3 chuẩn, nên chỉ cần đổi `.env`. Ví dụ Cloudflar
 1. Tạo bucket `the-next-gallery` + API token (Object Read & Write) trên R2.
 2. Chép dữ liệu cũ sang (chạy trên VM, trong mạng của compose):
 ```bash
-docker run --rm --network tng_internal --entrypoint sh pgsty/silo -c '
+docker run --rm --network tng_internal --entrypoint sh minio/mc -c '
   mc alias set old http://minio:9000 <MINIO_ACCESS_KEY> <MINIO_SECRET_KEY> &&
   mc alias set new https://<accountid>.r2.cloudflarestorage.com <R2_KEY> <R2_SECRET> &&
   mc mirror old/the-next-gallery new/the-next-gallery'

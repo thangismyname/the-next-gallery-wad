@@ -76,9 +76,8 @@ The_Next_Gallery/
 ├── backend/            Express API (modules/*), WebSocket signaling, AI orchestration, backfill scripts
 ├── ai-service/         FastAPI AI service (app/) + thesis benchmarks (bench/) + experiments (experiments/)
 ├── database/
-│   ├── pipeline/       schema.dbml (ERD, generated: npm run db:dbml — schema itself: backend/src/db/)
 │   └── datasets/       thesis datasets + experiment results (Data/, Classes/, Results/, History/)
-└── docs/               setup guide, AI docs, feature specs, git workflow, proposal
+└── docs/               setup guide, AI docs, feature specs, diagrams (use-cases, schema.dbml), proposal
 ```
 
 ## Documentation

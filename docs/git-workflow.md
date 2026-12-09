@@ -9,6 +9,7 @@ Tài liệu cho chủ repo (thang-ismyname) và cho mọi agent / developer hỗ
 |---|---|---|
 | `origin` | `github.com/thangismyname/the-next-gallery` | **Repo CHÍNH** — code của chủ repo, nguồn sự thật |
 | `collab` | `github.com/thangismyname/the-next-gallery-wad` | **Repo nhóm** — bản sao từ `origin`, developer khác làm việc ở đây |
+| `gitlab` | `gitlab.com:thangismyname/the-next-gallery` | **Bản sao** của `origin` (push thẳng, không PR — mục 5.2b) |
 
 - Code đi được **2 chiều** (`origin` ⇄ `collab`), nhưng **mọi lần vào `main` / `develop` đều qua Pull Request** do chủ repo duyệt.
 - `collab` **không phải fork** của `origin` trên GitHub → không mở PR trực tiếp giữa 2 repo; đồng bộ bằng nhánh `sync/*` đẩy từ máy (mục 5).
@@ -27,11 +28,12 @@ main      ← bản ổn định (demo / nộp luận văn)
 |---|---|---|---|
 | `thang-ismyname/<tính-năng>` | `develop` | `develop` | **Squash and merge** |
 | `develop` → `main` (phát hành) | — | `main` | **Create a merge commit** |
-| `sync/from-origin-<ngày>` (trên collab) | `origin/main` | `collab/main` | **Create a merge commit** |
-| `sync/from-collab-<ngày>` (trên origin) | `collab/develop` | `origin/develop` | **Create a merge commit** |
+| `sync/from-origin-<ngày>` (trên collab) | `origin/develop` | `collab/develop` | **Create a merge commit** |
+| `develop` → `main` (trên collab) | — | `collab/main` | **Create a merge commit** |
+| `sync/from-collab-<ngày>` (trên origin) | `origin/develop` + diff của collab | `origin/develop` | **Squash and merge** (mục 5.3) |
 
 - Tên nhánh: chữ thường, gạch ngang, ví dụ `thang-ismyname/download-zip`. Mỗi tính năng 1 nhánh, sống ngắn, xoá sau khi merge.
-- **Không bao giờ squash** PR `develop → main` hay PR `sync/*` — squash làm Git mất dấu phần đã merge, lần sau sẽ conflict lặp lại.
+- **Không bao giờ squash** PR `develop → main` hay PR `sync/from-origin-*` — squash làm Git mất dấu phần đã merge, lần sau sẽ conflict lặp lại. Riêng `sync/from-collab-*` là 1 commit diff (mục 5.3), không mang lịch sử collab sang.
 
 ## 3. Nguyên tắc (không có ngoại lệ)
 
@@ -101,33 +103,62 @@ git switch develop
 ```
 
 ### 5.2 `origin` → `collab` (gửi bản mới cho nhóm)
+Cùng chiều với `origin`: code mới vào `develop` trước, `main` chỉ nhận từ `develop`.
 ```bash
 git fetch origin
 git fetch collab
-git push collab origin/main:refs/heads/sync/from-origin-<YYYY-MM-DD>
-git ls-remote collab sync/from-origin-<YYYY-MM-DD>
+git push collab origin/develop:refs/heads/sync/from-origin-<YYYY-MM-DD>
+git ls-remote collab sync/from-origin-<YYYY-MM-DD>     # hash = origin/develop
 ```
-GitHub `the-next-gallery-wad` → PR **base `main`** ← `sync/from-origin-<ngày>` → **Create a merge commit** → Delete branch.
-Sau đó PR **base `develop`** ← **compare `main`** (merge commit) để `collab/develop` cũng có bản mới.
+GitHub `the-next-gallery-wad`:
+1. PR **base `develop`** ← `sync/from-origin-<ngày>` → **Create a merge commit** → Delete branch.
+2. Khi muốn phát hành cho nhóm: PR **base `main`** ← **compare `develop`** → **Create a merge commit**.
+
+```bash
+git fetch collab --prune
+git diff --stat origin/develop collab/develop    # trống = giống
+```
+
+### 5.2b `origin` → `gitlab` (bản sao, không PR)
+`gitlab` là bản sao y hệt `origin` — chỉ đẩy fast-forward, **không force**. Bị `rejected (non-fast-forward)` → dừng, xem `git log origin/<nhánh>..gitlab/<nhánh>`.
+```bash
+git fetch origin
+git push gitlab origin/develop:refs/heads/develop
+git push gitlab origin/main:refs/heads/main
+```
 
 ### 5.3 `collab` → `origin` (lấy code developer khác về repo chính)
+
+**`origin` chỉ có commit của chủ repo** (contributor duy nhất). Vì vậy KHÔNG merge lịch sử `collab`
+vào `origin`: chỉ lấy **diff** (phần code collab thêm từ lần đồng bộ trước) thành 1 commit của chủ repo.
+Mốc = hash collab ghi ở cuối message của commit sync trước (`… up to <hash>`); chưa có lần nào →
+`2dffbe5` (commit collab có code giống hệt `origin/main` ngày 2026-11-30).
+
 ```bash
-git fetch collab
-git switch --no-track -c sync/from-collab-<YYYY-MM-DD> collab/develop
-git fetch origin
-git merge origin/develop          # có conflict thì sửa NGAY trên nhánh này, rồi git add + git commit
+git fetch collab && git fetch origin
+MARK=$(git log -1 --format=%s --grep='^sync: changes from collab up to ' origin/develop | awk '{print $NF}')
+MARK=${MARK:-2dffbe5}
+git diff --stat $MARK collab/develop                  # trống = không có gì mới
+git worktree add -b sync/from-collab-<YYYY-MM-DD> ../tng-sync origin/develop
+cd ../tng-sync
+git diff $MARK collab/develop | git apply --3way      # conflict → sửa file, git add
+git status
+git commit -am "sync: changes from collab up to $(git rev-parse --short collab/develop)"
 git push origin sync/from-collab-<YYYY-MM-DD>
 ```
-GitHub `the-next-gallery` → PR **base `develop`** ← `sync/from-collab-<ngày>` → review kỹ → **Create a merge commit**.
+GitHub `the-next-gallery` → PR **base `develop`** ← `sync/from-collab-<ngày>` → review kỹ → **Squash and merge**
+(giữ nguyên dòng tiêu đề `sync: changes from collab up to <hash>` — lần sau đọc mốc từ đó).
 
 ```bash
-git switch develop
+cd ../The_Next_Gallery
+git worktree remove ../tng-sync
 git branch -D sync/from-collab-<YYYY-MM-DD>
-git push origin --delete sync/from-collab-<YYYY-MM-DD>   # nếu GitHub chưa tự xoá
 ```
 
-- Đồng bộ **thường xuyên** (sau mỗi đợt merge) để conflict nhỏ.
-- Merge commit của PR sync chỉ có ở repo nhận → commit đầu 2 repo khác hash nhưng **code giống nhau** — bình thường. Kiểm tra: `git diff --stat origin/main collab/main` (trống = giống).
+- Đồng bộ **thường xuyên** (sau mỗi đợt merge ở collab) để diff nhỏ.
+- Không cherry-pick / merge commit của collab vào `origin` (mang theo tác giả + `Co-authored-by` của collab).
+- Commit không ghi `Co-authored-by` (kể cả của AI).
+- 2 repo khác lịch sử nhưng **code giống nhau** sau khi đồng bộ cả 2 chiều. Kiểm tra: `git diff --stat origin/develop collab/develop` (trống = giống).
 
 ### 5.4 Đánh dấu phiên bản (tuỳ chọn)
 ```bash
@@ -198,4 +229,5 @@ cd ai-service && uv run pytest
 
 ## 10. Lịch sử
 
+- 2026-11-30 — Xoá dòng `Co-Authored-By: Claude` khỏi 2 commit đầu nhánh của `origin` + `gitlab` (`develop` `c8731be` → `8f0ddd1`, `main` `4e2fb1d` → `cd8435a`, force push 1 lần; `collab` giữ nguyên). Đồng bộ collab → origin đổi sang diff (mục 5.3) để `origin` chỉ có 1 contributor.
 - 2026-10-30 — Commit đầu `5683d35`. PR #1 (`thang-ismyname/gallery-features`, 10 commit) squash vào `origin/main` → `ab0cfc4` (nhầm base, đã fast-forward `develop` lên cùng commit). Sync sang `collab` qua PR `sync/from-origin-2026-10-30` → `collab/main` = `collab/develop` = `9b9a503`. Đã đặt Default branch `develop` + ruleset cho cả 2 repo.

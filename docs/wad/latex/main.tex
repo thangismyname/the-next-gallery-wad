@@ -1,0 +1,200 @@
+%% ============================================================================
+%% The Next Gallery — Web Application Development Final Report (Group 15)
+%% Build: LaTeX Workshop "Run" (Tectonic, see .vscode/settings.json) → build/main.pdf
+%%        or from this folder: tectonic -X compile --outdir build main.tex
+%% Layout mirrors The_Next_Gallery_Final_Report.docx (A4, Times New Roman 12pt).
+%% ============================================================================
+\documentclass[12pt,a4paper,oneside]{report}
+
+%% ---------- Page layout (Word: top 2.5, bottom 2, left 3, right 2 cm) -------
+\usepackage[a4paper,top=2.5cm,bottom=2cm,left=3cm,right=2cm,footskip=1cm]{geometry}
+
+%% ---------- Fonts (XeTeX / Tectonic) ---------------------------------------
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\setmonofont{Menlo}[Scale=MatchLowercase] % has the ├── └── tree glyphs
+\linespread{1.1}                           % ≈ Word "multiple 1.15"
+\usepackage[skip=8pt plus 2pt]{parskip}    % Word: no indent, 10pt after paragraph
+
+%% ---------- Colours (from the .docx) ---------------------------------------
+\usepackage[table]{xcolor}
+\definecolor{heading}{HTML}{2F5496}     % chapter / section headings
+\definecolor{navy}{HTML}{1B365D}        % title page, table borders
+\definecolor{bodytext}{HTML}{111111}
+\definecolor{tblhead}{HTML}{D9E4F0}     % table header fill
+\definecolor{tblheadtext}{HTML}{1B365D}
+\definecolor{tblstripe}{HTML}{F9FBFD}   % alternate rows
+
+%% ---------- Packages --------------------------------------------------------
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{calc}
+\usepackage{longtable,booktabs,array}
+\usepackage{tikz}
+\usepackage{titlesec}
+\usepackage{tocloft}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{etoolbox}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\usepackage{bookmark}
+\urlstyle{same}
+%% Visible clickable link (hyperref is loaded with hidelinks).
+\newcommand{\weblink}[2]{\href{#1}{\textcolor{heading}{\underline{#2}}}}
+\setlength{\emergencystretch}{3em}
+%% Let long code paths (backend/src/modules/index.js) break after "/".
+\XeTeXinterchartokenstate=1
+\newXeTeXintercharclass\slashclass
+\XeTeXcharclass`\/=\slashclass
+\XeTeXinterchartoks\slashclass 0={\allowbreak}
+\providecommand{\tightlist}{\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\graphicspath{{images/}{./}}
+
+%% ---------- Headings --------------------------------------------------------
+%% Chapter: two centred lines "CHAPTER 1" / "INTRODUCTION", 14pt bold blue.
+\titleformat{\chapter}[display]
+  {\centering\fontsize{14}{17}\selectfont\bfseries\color{heading}}
+  {CHAPTER \thechapter}{2pt}{}
+\titleformat{name=\chapter,numberless}[block]
+  {\centering\fontsize{14}{17}\selectfont\bfseries\color{heading}}{}{0pt}{}
+\titlespacing*{\chapter}{0pt}{0pt}{18pt}
+%% Section "1.1.  Background" 13pt, subsection "2.2.1.  Title" 12pt.
+\titleformat{\section}
+  {\fontsize{13}{16}\selectfont\bfseries\color{heading}}{\thesection.}{0.6em}{}
+\titleformat{\subsection}
+  {\fontsize{12}{15}\selectfont\bfseries\color{heading}}{\thesubsection.}{0.6em}{}
+\titlespacing*{\section}{0pt}{14pt}{4pt}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+\setcounter{secnumdepth}{2}
+\setcounter{tocdepth}{2}
+
+%% Unnumbered front/back-matter heading that still appears in the TOC.
+\newcommand{\frontchapter}[1]{\chapter*{#1}\addcontentsline{toc}{chapter}{#1}}
+
+%% ---------- Table of contents / lists (Word style) --------------------------
+\renewcommand{\contentsname}{TABLE OF CONTENTS}
+\renewcommand{\listfigurename}{LIST OF FIGURES}
+\renewcommand{\listtablename}{LIST OF TABLES}
+\renewcommand{\bibname}{REFERENCES}
+\newcommand{\listtitlefont}{\hfill\fontsize{14}{17}\selectfont\bfseries\color{heading}}
+\renewcommand{\cfttoctitlefont}{\listtitlefont}\renewcommand{\cftaftertoctitle}{\hspace*{\fill}}
+\renewcommand{\cftloftitlefont}{\listtitlefont}\renewcommand{\cftafterloftitle}{\hspace*{\fill}}
+\renewcommand{\cftlottitlefont}{\listtitlefont}\renewcommand{\cftafterlottitle}{\hspace*{\fill}}
+\setlength{\cftbeforetoctitleskip}{0pt}
+\setlength{\cftbeforeloftitleskip}{0pt}
+\setlength{\cftbeforelottitleskip}{0pt}
+\setlength{\cftaftertoctitleskip}{10pt}
+\setlength{\cftafterloftitleskip}{10pt}
+\setlength{\cftafterlottitleskip}{10pt}
+%% "CHAPTER 1: INTRODUCTION ..... 1"
+\renewcommand{\cftchappresnum}{CHAPTER }
+\renewcommand{\cftchapaftersnum}{:}
+\setlength{\cftchapnumwidth}{2.75cm}
+\renewcommand{\cftchapfont}{\bfseries}
+\renewcommand{\cftchappagefont}{\bfseries}
+\renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
+\setlength{\cftbeforechapskip}{3pt}
+%% "1.1. Background ..... 1"
+\renewcommand{\cftsecaftersnum}{.}
+\renewcommand{\cftsubsecaftersnum}{.}
+\setlength{\cftsecindent}{0.6cm}
+\setlength{\cftsubsecindent}{1.2cm}
+\setlength{\cftsecnumwidth}{1.0cm}
+\setlength{\cftsubsecnumwidth}{1.3cm}
+%% "Figure 2.1: ..." / "Table 2.1: ..." (tables in italics like the .docx)
+\renewcommand{\cftfigpresnum}{Figure }
+\renewcommand{\cftfigaftersnum}{:}
+\setlength{\cftfignumwidth}{2.3cm}
+\setlength{\cftfigindent}{0pt}
+\renewcommand{\cfttabpresnum}{Table }
+\renewcommand{\cfttabaftersnum}{:}
+\setlength{\cfttabnumwidth}{2.0cm}
+\setlength{\cfttabindent}{0pt}
+\renewcommand{\cfttabfont}{\itshape}
+
+%% ---------- Captions: italic, centred; tables above, figures below ---------
+\captionsetup{font={small,it},labelfont=it,labelsep=colon,justification=centering}
+\captionsetup[table]{position=above,skip=4pt}
+\captionsetup[figure]{skip=6pt}
+
+%% ---------- Tables: 9.5pt, striped rows, navy outer rules ------------------
+\AtBeginEnvironment{longtable}{\footnotesize\rowcolors{2}{white}{tblstripe}\arrayrulecolor{navy}}
+\setlength{\LTpre}{6pt}
+\setlength{\LTpost}{10pt}
+\renewcommand{\arraystretch}{1.25}
+
+%% ---------- Lists -----------------------------------------------------------
+\setlist[itemize]{leftmargin=1.2cm,itemsep=2pt,parsep=0pt,topsep=2pt}
+\setlist[enumerate]{leftmargin=1.2cm,itemsep=2pt,parsep=0pt,topsep=2pt}
+
+%% ---------- Monorepo directory tree ----------------------------------------
+\newenvironment{dirtree}
+  {\par\smallskip\begin{minipage}{\linewidth}\footnotesize\ttfamily\obeylines\obeyspaces\setlength{\parskip}{0pt}}
+  {\end{minipage}\par\smallskip}
+
+%% ---------- Appendix: "Appendix A.  Title", tables numbered A.1, B.1 -------
+\newcommand{\startappendix}{%
+  \frontchapter{APPENDIX}%
+  \setcounter{section}{0}%
+  \renewcommand{\thesection}{\Alph{section}}%
+  \counterwithin*{table}{section}%
+  \renewcommand{\thetable}{\thesection.\arabic{table}}%
+  \counterwithin*{figure}{section}%
+  \renewcommand{\thefigure}{\thesection.\arabic{figure}}%
+  \titleformat{\section}{\fontsize{13}{16}\selectfont\bfseries\color{heading}}{Appendix \thesection.}{0.6em}{}%
+  \addtocontents{toc}{\protect\renewcommand{\protect\cftsecpresnum}{Appendix }\protect\setlength{\protect\cftsecnumwidth}{2.4cm}}%
+}
+
+%% Appendix diagram: \appfig{file}{max height}{caption}{label}
+% Screenshot slot: shows media/screenshots/<file>.png when it exists, otherwise a labelled empty box.
+\newcommand{\shot}[2]{\IfFileExists{media/screenshots/#1.png}{\includegraphics[width=\linewidth,height=#2\textheight,keepaspectratio]{media/screenshots/#1}}{\fbox{\parbox[c][#2\textheight][c]{0.9\linewidth}{\centering\footnotesize\texttt{media/screenshots/#1.png}\\[2pt](screenshot pending)}}}}
+% Web + mobile screenshot pair: media/screenshots/<key>-web.png and <key>-mobile.png.
+\newcommand{\shotpair}[4][]{%
+\begin{figure}[!htbp]\centering
+\begin{minipage}[b]{0.64\linewidth}\centering\shot{#2-web}{0.3}\par\smallskip{\small (a) Web}\end{minipage}\hfill
+\begin{minipage}[b]{0.32\linewidth}\centering\shot{#2-mobile}{0.3}\par\smallskip{\small (b) Mobile}\end{minipage}
+\if\relax\detokenize{#1}\relax\caption{#3}\else\caption[#1]{#3}\fi\label{#4}\end{figure}}
+\newcommand{\appfig}[4]{%
+  \begin{figure}[!htbp]\centering
+  \includegraphics[width=\linewidth,height=#2\textheight,keepaspectratio]{media/#1}
+  \caption{#3}\label{#4}\end{figure}}
+
+%% Bibliography heading goes into the TOC like the .docx.
+\pretocmd{\thebibliography}{\clearpage\phantomsection\addcontentsline{toc}{chapter}{\bibname}}{}{}
+
+%% ============================================================================
+\begin{document}
+\color{bodytext}
+
+%% ---------- Front matter (roman page numbers, cover page = i) --------------
+\pagenumbering{roman}
+\input{frontmatter/titlepage}
+\input{frontmatter/acknowledgments}
+
+\clearpage
+{\linespread{1}\selectfont\setlength{\parskip}{0pt}\tableofcontents}
+
+\clearpage
+\phantomsection\addcontentsline{toc}{chapter}{LIST OF FIGURES}
+{\linespread{1}\selectfont\setlength{\parskip}{0pt}\listoffigures}
+
+\clearpage
+\phantomsection\addcontentsline{toc}{chapter}{LIST OF TABLES}
+{\linespread{1}\selectfont\setlength{\parskip}{0pt}\listoftables}
+
+\input{frontmatter/abstract}
+
+%% ---------- Main matter -----------------------------------------------------
+\clearpage
+\pagenumbering{arabic}
+\input{chapters/1-introduction}
+\input{chapters/2-methodology}
+\input{chapters/3-implementation-results}
+\input{chapters/4-discussion-conclusion}
+
+%% ---------- Back matter -----------------------------------------------------
+\input{backmatter/references}
+\input{backmatter/appendix}
+
+\end{document}

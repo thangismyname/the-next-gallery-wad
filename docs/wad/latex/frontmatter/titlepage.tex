@@ -1,0 +1,53 @@
+%% Title page — own margins (Word section 1: 2.5 cm, bottom 2 cm) + double navy page border.
+\newgeometry{top=2.5cm,bottom=2cm,left=2.5cm,right=2.5cm}
+\begin{titlepage}
+\begin{tikzpicture}[remember picture,overlay]
+  \draw[navy,double,double distance=1.1pt,line width=0.55pt]
+    ([shift={(0.85cm,-0.85cm)}]current page.north west) rectangle
+    ([shift={(-0.85cm,0.85cm)}]current page.south east);
+\end{tikzpicture}
+\centering
+\fontsize{13}{16}\selectfont\bfseries
+VIETNAM NATIONAL UNIVERSITY OF HO CHI MINH CITY\par
+THE INTERNATIONAL UNIVERSITY\par
+SCHOOL OF COMPUTER SCIENCE AND ENGINEERING\par
+\vspace{1.0cm}
+\includegraphics[width=3.8cm]{IU.png}\par
+\vspace{1.0cm}
+{\fontsize{15}{18}\selectfont\color{navy}WEB APPLICATION DEVELOPMENT\par}
+\vspace{4pt}
+{\fontsize{14}{17}\selectfont FINAL REPORT\par}
+\vspace{0.9cm}
+Topic:\par
+\vspace{6pt}
+{\fontsize{17}{21}\selectfont\color{navy}AI IMAGE GALLERY WITH\par
+CLASSIFICATION AND SEMANTIC SEARCH\par}
+\vspace{0.9cm}
+By Group 15 -- Member List\par
+\vspace{6pt}
+{\mdseries\fontsize{11}{14}\selectfont
+\rowcolors{2}{white}{tblstripe}\arrayrulecolor{navy}\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{c l c c c}
+\toprule
+\rowcolor{tblhead}
+\textcolor{tblheadtext}{\bfseries No.} & \multicolumn{1}{c}{\textcolor{tblheadtext}{\bfseries Full Name}} &
+\textcolor{tblheadtext}{\bfseries Student ID} & \textcolor{tblheadtext}{\bfseries Role} &
+\textcolor{tblheadtext}{\bfseries Contribution} \\
+\midrule
+1 & Nguyen Dinh Thang   & ITITIU21309 & Project Manager & 40\% \\
+2 & Nguyen Duc Anh Tuan & ITITIU24073 & Team Member & 30\% \\
+3 & Luong An Khang      & ITITWE22140 & Team Member & 30\% \\
+\bottomrule
+\end{tabular}\par}
+\vspace{0.9cm}
+Instructor: Tran Khai Minh\par
+\vspace{6pt}
+{\mdseries\fontsize{11}{14}\selectfont Presentation slides:
+\weblink{https://www.figma.com/slides/YzAytHJdMX0AfRlaqCMy1M}{The Next Gallery on Figma Slides}\par
+Source code:
+\weblink{https://github.com/thangismyname/the-next-gallery-wad}{github.com/thangismyname/the-next-gallery-wad}\par}
+\vfill
+{\mdseries\fontsize{12}{15}\selectfont Ho Chi Minh City, December 2026\par}
+\end{titlepage}
+\restoregeometry
+\setcounter{page}{2} % cover counts as page i; acknowledgments start at ii

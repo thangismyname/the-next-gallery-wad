@@ -1,0 +1,172 @@
+%% Appendix
+%% Generated from The_Next_Gallery_Final_Report.docx — edit freely, this file is now the source.
+
+\startappendix
+
+\section{Backend REST and WebSocket API Summary}\label{app:A}
+
+The Express backend mounts 16 feature modules totaling over 150 REST
+endpoints plus the WebSocket signaling endpoint (/ws). Table~\ref{tab:A.1}
+summarizes the primary API prefixes and responsibilities.
+
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2125}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1438}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1438}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.4999}}}
+\caption{Backend API Module Prefix and Capability Summary}\label{tab:A.1}\\
+\toprule\noalign{}
+\rowcolor{tblhead}
+\begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Base Route}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Module}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Auth}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Key Capabilities}
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\caption[]{Backend API Module Prefix and Capability Summary (continued)}\\
+\toprule\noalign{}
+\rowcolor{tblhead}
+\begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Base Route}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Module}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Auth}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Key Capabilities}
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{/api/auth/*} & auth & Public/Session & Better Auth
+email/password, Google \& GitHub OAuth, password reset, Expo sign-in via tng://. \\
+\textbf{/api/gallery/media/*} & media & User / Signed & Upload, infinite
+list, favorites, trash, EXIF edit, WebP/file/ZIP stream, hybrid search,
+AI tags/similar. \\
+\textbf{/api/albums/*} & albums & User (RBAC) & Manual, smart, and
+automatic albums; member invitations (owner/editor/viewer); reorder;
+share link creation. \\
+\textbf{/api/public/*} & albums.public & Guest (Token) & Public share
+link viewing and scoped media streaming (/s/:token). \\
+\textbf{/api/labels/*} & labels & User & Personal custom labels (e.g.,
+\textquotesingle To edit\textquotesingle, \textquotesingle To
+print\textquotesingle) and media-label associations. \\
+\textbf{/api/friends/*} & friends & User & Friend requests,
+accept/reject, invite links, friend circle listing. \\
+\textbf{/api/moments/*} & moments & User & Locket-style feed,
+single/duo/trio collab templates, emoji reactions, flip-side meme
+wall. \\
+\textbf{/api/transfers/*} & transfers & User / Guest & Quick Send
+session creation, QR/6-char lookup, TURN creds, E2EE relay parts, copy
+to library. \\
+\textbf{/api/imports/*} & imports & User & Google Takeout import
+sessions, SHA-256 pre-check, import history \& reports. \\
+\textbf{/api/developer/* \& /api/lab/*} & developer, lab & User / Dev &
+Developer Mode request submission; view and run AI Lab evaluations
+(requireDeveloper). \\
+\textbf{/api/profile/*, /api/notifications/*, /api/luts/*} & profile, notifications, luts & User &
+Account stats and storage breakdown; saved notifications; user colour looks
+(.cube LUTs) for the photo editor. \\
+\textbf{/api/admin/*} & admin & Admin & Platform KPIs, user moderation
+(ban/unban), Developer approvals, AI system health. \\
+\textbf{/ws} & ws hub & User / Guest & Friend online presence,
+album:invite notifications, xfer:* WebRTC signaling. \\
+\end{longtable}
+
+\section{Production Docker Services and CLI Backfill Tools}\label{app:B}
+
+Production deployment via docker-compose.prod.yml provisions eight
+isolated containers with persistent named volumes (postgres\_data,
+minio\_data, redis\_data, caddy\_data, caddy\_config). Table~\ref{tab:B.1} lists
+the container services and maintenance scripts.
+
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1625}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2125}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.175}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.45}}}
+\caption{Production Docker Compose Services and Operational Roles}\label{tab:B.1}\\
+\toprule\noalign{}
+\rowcolor{tblhead}
+\begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Service}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Image / Runtime}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Network Exposure}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Operational Role}
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\caption[]{Production Docker Compose Services and Operational Roles (continued)}\\
+\toprule\noalign{}
+\rowcolor{tblhead}
+\begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Service}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Image / Runtime}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Network Exposure}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Operational Role}
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{reverse-proxy} & Caddy & Public 80 / 443 & Automatic TLS
+termination; routes /* to Nginx and /api/*, /ws to Express. \\
+\textbf{frontend} & Nginx + React SPA & Internal only & Serves
+production Vite static assets with gzip and immutable cache headers. \\
+\textbf{backend} & Node.js (Alpine) & Internal only & Express REST API,
+Better Auth, sharp/ffmpeg media pipeline, WebSocket hub. \\
+\textbf{ai-service} & Python (slim) & Internal only & FastAPI
+inference (OpenCLIP ViT-B/32, YOLO26, DINOv3 ViT-S/16); never publicly
+exposed. \\
+\textbf{postgres} & PostgreSQL + pgvector & Internal only & Primary
+ACID relational database + pgvector cosine similarity indexes. \\
+\textbf{minio} & MinIO S3 & Internal only & Object storage for
+originals, 4 WebP tiers, video posters, and encrypted relay parts. \\
+\textbf{redis} & Redis & Internal only & Shared rate-limit store
+(optional; the backend falls back to in-memory limits). \\
+\textbf{coturn} & coturn STUN/TURN & Public UDP/TCP & NAT traversal
+relay for WebRTC Quick Send across symmetric firewalls. \\
+\end{longtable}
+
+\clearpage
+\section{Detailed Use Case Diagrams}\label{app:C}
+
+Figure~\ref{fig:2.1} gives the system-level view. The diagrams below break
+each module down into its individual use cases (source:
+docs/diagrams/use-cases/*.puml).
+
+\appfig{use-case/02-auth-admin}{0.4}{Use cases: account, profile and administration}{fig:C.1}
+\appfig{use-case/03-media-ai}{0.4}{Use cases: media library and AI search}{fig:C.2}
+\appfig{use-case/04-albums}{0.35}{Use cases: albums and public sharing}{fig:C.3}
+\appfig{use-case/05-friends-moments}{0.35}{Use cases: friends and Moments}{fig:C.4}
+\appfig{use-case/06-quick-send}{0.4}{Use cases: Quick Send (P2P transfer)}{fig:C.5}
+\appfig{use-case/07-ai-lab}{0.3}{Use cases: AI Lab and experiments (Developer)}{fig:C.6}
+
+\clearpage
+\section{Entity-Relationship Diagrams by Domain}\label{app:D}
+
+Each diagram shows the tables of one domain with all columns (PK = primary
+key, FK = foreign key) and the foreign keys leaving that domain; tables of
+other domains are drawn as dashed boxes. The diagrams are generated from
+\weblink{https://github.com/thangismyname/the-next-gallery-wad/blob/develop/docs/diagrams/schema.dbml}{docs/diagrams/schema.dbml} in the \weblink{https://github.com/thangismyname/the-next-gallery-wad}{project repository}, the same file behind the
+\weblink{https://dbdiagram.io/d/the_next_gallery-6a8835656440800f52b91449}{online ERD}.
+
+\appfig{erd/erd-1}{0.45}{ERD: Auth (Better Auth identity tables)}{fig:D.1}
+\appfig{erd/erd-2}{0.85}{ERD: Media \& Editing}{fig:D.2}
+\appfig{erd/erd-3}{0.5}{ERD: Albums \& Sharing}{fig:D.3}
+\appfig{erd/erd-4}{0.85}{ERD: Moments \& Social}{fig:D.4}
+\appfig{erd/erd-5}{0.85}{ERD: AI \& Search}{fig:D.5}
+\appfig{erd/erd-6}{0.55}{ERD: Quick Send (Transfers)}{fig:D.6}
+\appfig{erd/erd-7}{0.4}{ERD: Import (Google Takeout sessions)}{fig:D.7}

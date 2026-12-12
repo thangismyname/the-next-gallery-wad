@@ -1,0 +1,121 @@
+%% Chapter 4: DISCUSSION, CONCLUSION AND FUTURE WORK
+%% Generated from The_Next_Gallery_Final_Report.docx — edit freely, this file is now the source.
+
+\chapter{DISCUSSION, CONCLUSION AND FUTURE WORK}\label{ch:4}
+
+\section{Discussion}\label{sec:4.1}
+
+The outcomes of The Next Gallery show that a self-hostable web
+application can deliver both responsive consumer-grade UX and useful,
+measurable multimodal AI
+without relying on proprietary cloud APIs. Several key technical
+insights emerge from our results:
+
+\begin{itemize}
+  \item \textbf{Each Model Serves a Different Feature:} No single vision model covers every gallery task. OpenCLIP drives text search and tagging, YOLO26 gives object boxes and exact counts (“two dogs”), and DINOv3 ranks look-alike photos. Because every vector is stored once at upload, features such as smart albums, Spotlight, and the classifier reuse them without calling the models again.
+  \item \textbf{Understanding the Query Beats Pure Similarity:} Spotlight first parses what it can (tags, object names, counts, dates, scopes) and lets CLIP rank the rest. This is what makes multi-concept and Vietnamese queries work, which plain CLIP similarity handles poorly.
+  \item \textbf{Share Logic, Not Screens:} Moving types, API services, stores, translations, and pure helpers into @tng/shared let the Expo app reuse the web's business logic, while each client keeps its own interface (a Spotlight overlay on the web, a Search screen on mobile). Trying to share screens as well would have forced a desktop layout onto touch devices.
+  \item \textbf{Practical Constraints and Limitations:} First, while the backend enforces exact SHA-256 duplicate prevention on upload and import, a user-facing perceptual near-duplicate review UI (leveraging DINOv3 cosine similarity) remains planned rather than shipped. Second, Vietnamese and Japanese search only works well for concepts in the parser's lexicon; free-form phrasing still falls back to the English-only CLIP text tower (0.060 precision on Vietnamese text). Third, DINOv3 weights on HuggingFace are license-gated and require manual authentication before baking into production images (mitigated via automatic CLIP fallback). Fourth, the photo editor is available on the web only. Fifth, running all three neural networks on CPU-only single-node servers (such as Oracle Cloud Always Free ARM VMs) increases background indexing latency during massive bulk imports compared to GPU-accelerated hosts.
+\end{itemize}
+
+To contextualize our engineering contribution, Table~\ref{tab:4.1} compares The
+Next Gallery against three prominent photo management platforms.
+
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.2187}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.225}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1813}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1813}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 10\tabcolsep) * \real{0.1937}}}
+\caption{Comparative Analysis of The Next Gallery vs. Existing Gallery Platforms}\label{tab:4.1}\\
+\toprule\noalign{}
+\rowcolor{tblhead}
+\begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Feature / Dimension}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries The Next Gallery}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Google Photos}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Immich (OSS)}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Apple iCloud Photos}
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\caption[]{Comparative Analysis of The Next Gallery vs. Existing Gallery Platforms (continued)}\\
+\toprule\noalign{}
+\rowcolor{tblhead}
+\begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Feature / Dimension}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries The Next Gallery}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Google Photos}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Immich (OSS)}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Apple iCloud Photos}
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Self-Hostable / Privacy} & Yes (Docker + MinIO) & No (Cloud
+only) & Yes (Docker) & No (Ecosystem locked) \\
+\textbf{AI Semantic Search} & OpenCLIP + Hybrid Parser & Proprietary
+Cloud AI & CLIP (Smart Search) & On-device Vision AI \\
+\textbf{Object Detection \& BBox} & YOLO26 + Dev Overlay & Implicit (no
+BBox UI) & No native BBox UI & Implicit (Visual Look Up) \\
+\textbf{Calibrated Multi-Tagging} & 17 Cat + 174 Labels (ECE 0.031) &
+Opaque internal tags & Limited & Opaque internal tags \\
+\textbf{Visual Similarity} & DINOv3 (CLIP fallback) & Limited &
+CLIP-based (duplicate review) & Duplicates only \\
+\textbf{Direct P2P Transfer} & WebRTC P2P + TURN + E2EE Relay
+& Cloud link only & Share link (self-hosted) & AirDrop (Apple-only) \\
+\textbf{Locket-Style Collab Moments} & Yes (Templates + Meme Wall) & No
+& No & No \\
+\textbf{Cross-Platform Web + Mobile} & React Web + Expo (@tng/shared) &
+Web + iOS/Android & Web + Flutter & Apple devices + Web \\
+\end{longtable}
+
+\section{Conclusion}\label{sec:4.2}
+
+This report presented The Next Gallery, an end-to-end AI-powered gallery
+web application designed, implemented, and evaluated for the Web
+Application Development course by Group 15. The system is delivered as a React web
+application and an Expo mobile application that share one codebase
+(@tng/shared), and every objective established in Chapter 1 was
+fulfilled. At its core, an isolated FastAPI AI service (OpenCLIP, YOLO26,
+DINOv3) with PostgreSQL pgvector classifies every photo into 17 categories
+and 174 detailed labels with calibrated confidence, and powers Spotlight
+hybrid search in Vietnamese, English, and Japanese on both clients. Around
+it, the platform delivers a fast, duplicate-aware media core with
+multi-tier WebP streaming, Google Takeout import, library export, and a
+non-destructive photo editor; collaborative, smart, and automatic albums
+with role-based access and public links; Locket-style Moments with
+multi-user templates and a meme wall; and a bandwidth-saving Quick Send
+engine spanning WebRTC P2P, TURN, and an end-to-end encrypted relay.
+
+Both software quality and AI effectiveness were verified quantitatively.
+All 236 automated unit tests (59 backend, 177 frontend) pass without
+error, and the AI features were checked on human-verified Open Images
+V7 photos: tags come with trustworthy confidence (0.938 mAP, ECE 0.031)
+and hybrid search returns more relevant top results than plain CLIP
+(precision at 10 from 0.530 to 0.590).
+Overall, The Next Gallery illustrates how modern web architecture,
+real-time peer-to-peer protocols, and open-weight vision foundation
+models can converge into a cohesive, privacy-respecting product.
+
+\section{Future Work}\label{sec:4.3}
+
+Building on the solid foundation established in this project, five
+high-impact directions are identified for future development:
+
+\begin{enumerate}
+  \item \textbf{Perceptual Near-Duplicate \& Burst Cleanup:} Leverage the existing 384-dimensional DINOv3 vectors in media\_dino\_embeddings to cluster visually near-identical burst shots and present a guided cleanup UI allowing users to keep the sharpest frame.
+  \item \textbf{Native Multilingual Vision-Language Deployment:} The backend can already switch CLIP models and re-embed the library; the next step is to evaluate a multilingual checkpoint (e.g., XLM-RoBERTa ViT-B-32) on the same Open Images queries and ship it, so arbitrary Vietnamese and Japanese phrasing works natively beyond lexicon-mapped concepts.
+  \item \textbf{Full Mobile Parity and Background Camera Sync:} Expand the Expo mobile client (apps/mobile/) built on @tng/shared with the features that are still web-only (the photo editor and the Quick Send screen), automatic background camera-roll backup, and home-screen Moments widgets.
+  \item \textbf{Distributed AI Worker Queue and Hardware Acceleration:} Migrate the in-process backend AI dispatch queue to a Redis-backed worker queue (e.g., BullMQ) with ONNX Runtime / TensorRT quantization so multi-node deployments can scale ingestion throughput horizontally during large Google Takeout migrations.
+  \item \textbf{AI-Assisted Editing:} Use the photo's detected labels and scene to recommend a colour look or starting adjustments in the existing non-destructive editor, and fill the AI Studio ``Editing'' tab that is currently a placeholder.
+\end{enumerate}

@@ -76,3 +76,6 @@ database/datasets/**/.DS_Store
 
 # Thesis report (LaTeX) — local only
 docs/thesis/
+
+# WAD report (LaTeX): sources committed, build output local only
+docs/wad/latex/build/

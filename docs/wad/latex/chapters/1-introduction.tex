@@ -1,0 +1,93 @@
+%% Chapter 1: INTRODUCTION
+%% Generated from The_Next_Gallery_Final_Report.docx — edit freely, this file is now the source.
+
+\chapter{INTRODUCTION}\label{ch:1}
+
+\section{Background}\label{sec:1.1}
+
+The proliferation of high-resolution smartphone cameras, live photos,
+and 4K mobile video has transformed personal media collections into
+massive, unstructured repositories. An average user easily accumulates
+tens of thousands of images spanning travel, family events, documents,
+food, and everyday snapshots within just a few years. Managing such
+libraries effectively requires far more than raw file storage: users
+expect instant browsing regardless of library size, effortless retrieval
+of specific memories using natural language, flexible collaborative
+albums, lightweight social sharing with close friends, and
+full-resolution file transfer without sacrificing privacy.
+
+Commercial cloud platforms such as Google Photos and Apple iCloud Photos
+have demonstrated the value of computer vision in organizing personal
+media, yet they introduce recurring subscription costs, opaque
+server-side processing, vendor lock-in, and limited extensibility for
+developers or self-hosting users. Conversely, traditional open-source
+web galleries frequently focus solely on static file browsing and lack
+modern vision-language retrieval, real-time peer-to-peer transfer, or
+contemporary social interaction paradigms. Recent advances in
+open-weight foundation models---specifically Contrastive Language-Image
+Pre-training (OpenCLIP)~\cite{radford2021clip,cherti2023openclip}, real-time object detectors (YOLO26)~\cite{jocher2025yolo26},
+self-supervised visual encoders (DINOv3)~\cite{oquab2024dino}, and PostgreSQL vector indexing
+(pgvector)~\cite{kane2024pgvector}---now make it feasible to integrate production-grade semantic
+understanding directly into a self-hostable gallery that runs on both
+the web and mobile devices.
+
+\section{Problem Statement}\label{sec:1.2}
+
+Despite the maturity of modern web frameworks and deep learning models,
+building a unified, responsive, and privacy-respecting AI gallery web
+application presents four interrelated engineering challenges:
+
+\begin{itemize}
+  \item \textbf{Semantic Retrieval and Tagging Gap:} Conventional filename, date, or manual-tag queries fail when users search by visual meaning (e.g., “two dogs on a beach” or Vietnamese queries such as “2 con chó trên bãi biển”), and users have no way to browse a large library by content (pets, food, sunsets, documents). Relying solely on zero-shot CLIP gives confidence scores that do not match reality and ignores object counts, whereas relying solely on COCO-trained object detectors misses broad scenes and non-COCO concepts.
+  \item \textbf{Streaming Performance and Media Heterogeneity:} Web browsers cannot natively render HEIC/HEIF captures from modern iOS devices, and loading full-resolution originals directly into a gallery grid causes severe bandwidth and memory degradation. Smooth scrolling across tens of thousands of items requires multi-tier thumbnail generation, HTTP caching, Range-request video streaming, and EXIF-aware ingestion. Users who leave another platform also need to bring their library, albums, and dates with them, and to take them out again.
+  \item \textbf{Bandwidth-Inefficient and Account-Gated Sharing:} Sending original photos or videos to nearby friends typically forces an upload to a cloud server followed by a full download, wasting bandwidth and often re-compressing media. Requiring recipients to register an account merely to receive a handful of files creates unnecessary friction.
+  \item \textbf{Fragmented Social Memory Experience:} Static shared albums lack the spontaneity and interactivity of modern close-circle apps such as Locket. Users lack a single platform that seamlessly unifies long-term archival albums with ephemeral, collaborative friend-circle moments.
+\end{itemize}
+
+\section{Scope and Objectives}\label{sec:1.3}
+
+The primary objective of The Next Gallery is to design and implement a
+full-stack gallery, delivered as a web application and an Expo mobile
+application that share one API and one TypeScript package
+(@tng/shared), that turns personal photo storage into an intelligent,
+social, and bandwidth-efficient media platform. Specifically, the
+project pursues five concrete objectives:
+
+\begin{itemize}
+  \item \textbf{Objective 1 -- High-Performance Media Core:} Deliver fast, duplicate-aware media ingestion (photos, HEIC, videos, Google Takeout import, whole-library export) with multi-tier WebP thumbnails, cached and Range-capable streaming, a virtualized gallery grid with a timeline scrubber, a progressive lightbox, favorites, personal labels, soft-delete trash, and a non-destructive photo editor with colour looks (LUTs).
+  \item \textbf{Objective 2 -- AI Classification and Semantic Search (Web and Mobile):} Integrate an internal Python FastAPI AI service running OpenCLIP, YOLO26, and DINOv3 alongside pgvector to power (i) content classification into 17 categories and 174 detailed labels with calibrated confidence, browsable in AI Studio and usable for smart albums; (ii) Spotlight hybrid search that understands Vietnamese, English, and Japanese queries with objects, counts, and dates; and (iii) similar-photo suggestions and object detection with Developer Mode bounding-box overlays.
+  \item \textbf{Objective 3 -- Flexible Organization and Access Control:} Implement manual collaborative albums (Owner, Editor, Viewer roles), dynamic Smart Albums driven by tag rules or saved hybrid queries, Automatic Albums, and revocable public share links with permission, expiry, and view-count controls.
+  \item \textbf{Objective 4 -- Interactive Social Moments and Quick Send P2P:} Build Locket-style friend-circle Moments supporting multi-user collaborative templates (single, duo\_square, trio\_wide), emoji reactions, and a flip-side meme wall; and engineer Quick Send with automatic fallback across direct WebRTC DataChannels, coturn STUN/TURN, and end-to-end encrypted MinIO relay.
+  \item \textbf{Objective 5 -- Verification:} Validate software reliability through automated unit test suites across backend and frontend, and check that the AI features (classification, search, similar photos) give trustworthy results.
+\end{itemize}
+
+\section{Customer Requirements}\label{sec:1.4}
+
+Customer requirements were elicited by analyzing everyday workflows of
+photography enthusiasts, students collaborating on event photos, and
+privacy-conscious self-hosters. Stakeholders expect a clean, responsive
+interface on both web and mobile, supporting Vietnamese (default),
+English, Japanese, and Simplified Chinese as well as light/dark theming. Unauthenticated guests must
+be able to view public share links and receive Quick Send transfers via
+QR code or 6-character pairing code without creating an account.
+Registered users require reliable OAuth (Google, GitHub) and
+email/password authentication, search by describing a photo in their
+own language, automatic grouping of photos by content, collaborative
+album invitations, migration from Google Photos, and one-click archival
+downloads (including streamed ZIP archives). Power users and researchers require a gated Developer
+Mode (requested by users and approved by administrators) to inspect YOLO
+bounding boxes and AI Lab results, while administrators require a
+centralized dashboard for user moderation, storage KPIs, and AI health.
+
+\section{Structure of Report}\label{sec:1.5}
+
+The remainder of this report is organized into three chapters followed
+by references and appendices. Chapter 2 details the software engineering
+methodology, user requirement analysis, system and database
+architecture, user interface design, and AI/security architecture.
+Chapter 3 documents the full-stack implementation across the web and
+mobile clients, backend, AI microservice, and Docker deployment, followed by software
+testing outcomes and the measured quality of the AI features. Chapter 4 discusses
+the significance and limitations of our findings, compares The Next
+Gallery with existing platforms, summarizes key contributions, and
+identifies future work.

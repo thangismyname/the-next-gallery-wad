@@ -1,0 +1,41 @@
+%% Abstract
+%% Generated from The_Next_Gallery_Final_Report.docx — edit freely, this file is now the source.
+
+\frontchapter{ABSTRACT}
+
+Modern personal media libraries rapidly accumulate thousands of
+photographs and videos across smartphones and desktop devices, yet
+conventional web galleries remain limited to chronological grids, manual
+folder sorting, and filename-based search. Meanwhile, cloud-hosted
+platforms often impose storage lock-in, compress shared originals, and
+route every transfer through a central server. To address these
+challenges, this report presents the design and implementation of The
+Next Gallery, an AI-powered, self-hostable photo gallery delivered as a
+web application and an Expo mobile application that share one codebase
+(@tng/shared).
+
+The platform adopts a modular multi-tier architecture: a React and
+TypeScript web client, an Express.js REST and WebSocket backend,
+PostgreSQL with pgvector for metadata and vector search, MinIO object
+storage, and an internal Python FastAPI AI service. Every upload is
+stored as the original plus WebP thumbnail tiers and is then analysed in
+the background by three vision models: OpenCLIP for image--text
+embeddings, YOLO26 for object detection, and DINOv3 for visual
+similarity. Two AI features are built on these results and are available
+on both web and mobile. Content classification sorts each photo into 17
+categories and 174 detailed labels with calibrated confidence, browsable
+in AI Studio and usable for smart albums. Spotlight semantic search
+understands natural queries in Vietnamese, English, and Japanese (for
+example ``2 dogs on the beach'') and ranks photos by combining CLIP,
+tags, and detected objects. Beyond AI, the system provides manual,
+smart, and automatic albums; Google Takeout import and library export; a
+non-destructive photo editor with colour looks (LUTs); Locket-style
+Moments with a meme wall; and Quick Send, which transfers files over
+direct WebRTC, TURN, or an end-to-end encrypted relay.
+
+All 59 backend and 177 frontend unit tests pass. On 5,000
+human-verified Open Images V7 photos, auto-tagging reaches 0.938 mAP with
+calibrated confidence (ECE 0.031), and hybrid Spotlight search returns
+more relevant top results than plain CLIP (precision at 10 from 0.530 to
+0.590). These results show that The Next Gallery pairs a responsive
+gallery experience with AI features users can trust.

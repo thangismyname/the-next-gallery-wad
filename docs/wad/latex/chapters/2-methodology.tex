@@ -1,0 +1,574 @@
+%% Chapter 2: METHODOLOGY
+%% Generated from The_Next_Gallery_Final_Report.docx — edit freely, this file is now the source.
+
+\chapter{METHODOLOGY}\label{ch:2}
+
+\section{Overview}\label{sec:2.1}
+
+The Next Gallery was engineered using an iterative Agile methodology
+tailored for a three-person academic software team. Development was
+organized into short one-to-two-week sprints with clear vertical
+deliverables and Git feature branches merged through pull requests;
+linting and unit tests (oxlint, Vitest, node:test, and pytest) were run
+locally before each pull request.
+Architecturally, the project follows a modular monorepo layout using npm
+workspaces at the root so that TypeScript domain types, API clients,
+Zustand stores, formatters, and multilingual JSON dictionaries reside in
+a single shared package (@tng/shared) consumed by both the React web
+frontend and the Expo mobile client.
+
+To isolate compute-intensive machine learning inference from
+latency-sensitive web traffic, the system separates the Node.js Express
+API gateway from a dedicated Python FastAPI AI microservice running
+exclusively on an internal Docker network. Table~\ref{tab:2.1} presents the
+complete technology stack and the engineering rationale behind each
+selection.
+
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.1625}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.3625}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.475}}}
+\caption{Technology Stack and Architectural Rationale}\label{tab:2.1}\\
+\toprule\noalign{}
+\rowcolor{tblhead}
+\begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Layer}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Technologies Used}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Selection Rationale}
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\caption[]{Technology Stack and Architectural Rationale (continued)}\\
+\toprule\noalign{}
+\rowcolor{tblhead}
+\begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Layer}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Technologies Used}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Selection Rationale}
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Web Frontend} & React~\cite{react2025}, Vite, TypeScript (strict), Tailwind
+CSS, shadcn/ui, TanStack Query, Zustand, Framer Motion, i18next &
+Fast HMR builds, type-safe UI components, accessible Radix primitives,
+declarative server-state caching, and VI/EN/JA/ZH localization. \\
+\textbf{Mobile \& Shared} & Expo (React Native), NativeWind, @tng/shared
+workspace & Maximizes code reuse for types, API services, and
+translations across web and mobile clients. \\
+\textbf{Backend API} & Node.js (ESM), Express~\cite{express2024}, Better Auth~\cite{betterauth2025},
+pg, sharp, ffmpeg, multer, ws, Zod, helmet & Non-blocking I/O for media
+streaming and WebSockets; mature OAuth/session security; native
+WebP/video transcoding. \\
+\textbf{AI Microservice} & Python, FastAPI~\cite{fastapi2024}, uv, PyTorch, OpenCLIP
+(ViT-B/32), Ultralytics YOLO26, Transformers DINOv3 (ViT-S/16) & Access
+to state-of-the-art Python vision ecosystems with clean REST contracts
+and pluggable stub/real providers. \\
+\textbf{Data \& Storage} & PostgreSQL + pgvector, MinIO~\cite{minio2024}
+(S3-compatible), Redis (optional, rate limiting) & ACID relational metadata co-located with cosine
+vector indexes; S3-compatible object storage for scalable media
+blobs. \\
+\textbf{Infrastructure} & Docker Compose, Caddy (TLS reverse proxy),
+Nginx, coturn (STUN/TURN) & Reproducible dev/prod environments,
+automatic HTTPS, internal network isolation for AI, and WebRTC NAT
+traversal. \\
+\end{longtable}
+
+\section{User Requirement Analysis}\label{sec:2.2}
+
+Requirement analysis categorized system capabilities into Functional
+Requirements (FR) governing user-facing behaviors and Non-Functional
+Requirements (NFR) governing performance, security, usability, and
+maintainability. Every requirement is traced to a backend module and
+its database tables, and its core logic is covered by unit tests.
+
+\subsection{Functional Requirements}\label{sec:2.2.1}
+
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.0937}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1688}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.6312}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.1063}}}
+\caption{Core Functional Requirements Specification}\label{tab:2.2}\\
+\toprule\noalign{}
+\rowcolor{tblhead}
+\begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries ID}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Module}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Requirement Description}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Priority}
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\caption[]{Core Functional Requirements Specification (continued)}\\
+\toprule\noalign{}
+\rowcolor{tblhead}
+\begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries ID}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Module}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Requirement Description}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Priority}
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{FR-01} & Auth \& Identity & Users can register/login via
+email/password, Google, or GitHub OAuth on web and mobile, reset
+passwords via SMTP, and manage active sessions. & High \\
+\textbf{FR-02} & Media Core & Users can upload photos/videos (including
+HEIC/MOV and Live Photos), prevent exact duplicates via SHA-256, browse a
+virtualized timeline, favorite, soft-delete to Trash, fix dates and
+locations, and download single files or streamed ZIPs. & High \\
+\textbf{FR-03} & Import, Export \& Editing & Users can import a Google
+Takeout export with its dates, albums, and favorites (web and mobile),
+export the whole library in Takeout layout, and edit photos
+non-destructively with adjustments, crop, and colour looks (LUTs, web). &
+Medium \\
+\textbf{FR-04} & Albums \& Labels & Users can create manual, smart
+(tag/query rules), and automatic albums; invite members with
+Owner/Editor/Viewer roles; apply personal labels; and generate revocable
+public share links. & High \\
+\textbf{FR-05} & AI Analysis & Every uploaded photo is analysed in the
+background: embedded (CLIP, DINOv3), object-detected (YOLO26), and
+classified, with a backfill for older photos. & High \\
+\textbf{FR-06} & Classification \& AI Studio & Users can browse photos by
+17 content categories and 174 detailed labels with calibrated confidence,
+adjust the confidence threshold, see tags in the Lightbox, and turn a tag
+into a smart album (web and mobile). & High \\
+\textbf{FR-07} & Semantic Search & Users can search in natural language
+(Vietnamese, English, or Japanese) with objects, counts, and dates, get
+results ranked from CLIP, tags, labels, and YOLO objects, and find
+visually similar photos (web and mobile). & High \\
+\textbf{FR-08} & Social \& Moments & Users can manage friend circles
+with real-time online presence, post Locket-style Moments (single,
+duo\_square, trio\_wide collab templates), react with emojis, and post
+to a flip-side meme wall. & Medium \\
+\textbf{FR-09} & Quick Send & Users can transfer full-resolution
+media to friends or guests via link, QR, or 6-char code using direct
+WebRTC DataChannels, TURN fallback, or an E2EE MinIO relay. & High \\
+\textbf{FR-10} & Admin \& Dev Mode & Users can apply for Developer Mode
+(BBox overlay \& AI Lab); Admins can approve requests, moderate/ban
+users, and monitor system KPIs and AI service health. & Medium \\
+\end{longtable}
+
+\subsection{Non-Functional Requirements and Role Matrix}\label{sec:2.2.2}
+
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.0937}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2187}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.6875}}}
+\caption{Non-Functional Requirements and Quantified Targets}\label{tab:2.3}\\
+\toprule\noalign{}
+\rowcolor{tblhead}
+\begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries ID}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Quality Attribute}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Requirement \& Measurable Target}
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\caption[]{Non-Functional Requirements and Quantified Targets (continued)}\\
+\toprule\noalign{}
+\rowcolor{tblhead}
+\begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries ID}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Quality Attribute}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Requirement \& Measurable Target}
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{NFR-01} & Streaming Performance & Gallery thumbnails load
+progressively via 200 px / 400 px / 480 px WebP tiers with Cache-Control:
+immutable and ETag 304; video playback supports HTTP Accept-Ranges
+seeking. \\
+\textbf{NFR-02} & Upload Responsiveness & Media upload returns HTTP 201
+immediately after MinIO write and DB insert; AI inference executes
+asynchronously without blocking the user. \\
+\textbf{NFR-03} & Security \& Privacy & AI microservice is unreachable
+from the public internet; media URLs are HMAC-signed with expiration;
+offline relay parts are client-side AES-GCM encrypted. \\
+\textbf{NFR-04} & AI Calibration \& Quality & Displayed tag confidence is
+calibrated (Expected Calibration Error ≤ 0.05); hybrid search returns
+more relevant top results than plain CLIP similarity. \\
+\textbf{NFR-05} & Usability \& Localization & Full UI localization in
+Vietnamese, English, Japanese, and Simplified Chinese; responsive desktop/mobile layout with
+light/dark/system themes and keyboard navigation. \\
+\textbf{NFR-06} & Maintainability & Modular feature-colocated codebase,
+strict TypeScript checking, Zod request validation, and automated unit
+tests (backend, frontend, AI service). \\
+\end{longtable}
+
+Access control is enforced across two orthogonal layers: system-level
+roles (Guest, Registered User, Developer, Admin) and album-level
+collaboration roles (Owner, Editor, Viewer). Figure~\ref{fig:2.1} illustrates the
+actor interactions across the system boundary, and Table~\ref{tab:2.4} formalizes
+the permission matrix.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.95\linewidth,height=0.6\textheight,keepaspectratio]{media/use-case/01-overview}
+  \caption[System use case overview]{System use case overview for the Guest, User, Developer, and Admin actors (detailed per-module diagrams in Appendix~\ref{app:C})}
+  \label{fig:2.1}
+\end{figure}
+
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.425}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.375}}}
+\caption{Role-Based Access Control (RBAC) Matrix}\label{tab:2.4}\\
+\toprule\noalign{}
+\rowcolor{tblhead}
+\begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Role (Layer)}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Key Capabilities}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Restrictions}
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\caption[]{Role-Based Access Control (RBAC) Matrix (continued)}\\
+\toprule\noalign{}
+\rowcolor{tblhead}
+\begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Role (Layer)}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Key Capabilities}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Restrictions}
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Guest (System)} & Open public share links (/s/:token); receive
+Quick Send transfers via code/QR. & Cannot upload, own media/albums,
+post moments, or invoke AI search. \\
+\textbf{Registered User (System)} & Full personal library, albums,
+labels, AI search, friends, moments, Quick Send host/receive. & Cannot
+access /api/admin/* or Developer Lab / BBox tools unless approved. \\
+\textbf{Developer (System Flag)} & All Registered User features + YOLO
+bounding-box overlay in Lightbox, AI Lab results, and running
+AI Lab evaluations (/api/lab). & Requires explicit Admin approval via developer\_requests
+workflow. \\
+\textbf{Admin (System)} & Platform KPIs, user ban/unban, Developer
+request approval, AI status monitoring (/api/admin/*), read-only view of
+AI Lab results. & Subject to
+Better Auth session authentication and auditability. \\
+\textbf{Owner / Editor / Viewer (Album)} & Owner: full album \&
+member/link control; Editor: add/remove own contributed media; Viewer:
+read-only. & Scoped strictly per album\_members row; independent of
+global user role. \\
+\end{longtable}
+
+\section{System Design}\label{sec:2.3}
+
+The Next Gallery adopts a decoupled microservice-assisted architecture
+deployed via Docker Compose. All external HTTPS and WebSocket traffic
+enters through Caddy, which terminates TLS and routes static frontend
+assets (/*) to Nginx while reverse-proxying API (/api/*) and signaling
+(/ws) requests to the Express backend. Crucially, the Python FastAPI AI
+service binds exclusively to the internal Docker network with no public
+ingress and no CORS exposure, eliminating external attack surfaces
+against GPU/CPU inference endpoints. Figure~\ref{fig:arch} depicts the production
+system topology.
+
+Inside each tier the code is organised by feature. Both clients follow a
+feature-based MVVM pattern: a feature's screen (the View) renders state
+and forwards user actions to a feature hook (the ViewModel), which holds
+the page state and calls the shared Model in @tng/shared (types, API
+services, and stores) through TanStack Query. The backend is split into
+16 feature modules (media, albums, moments, transfers, and so on), each
+keeping its routes, validation schemas, and services together in one
+folder.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\linewidth,height=0.6\textheight,keepaspectratio]{media/architecture/system-architecture}
+  \caption{High-level system architecture and internal Docker network isolation}
+  \label{fig:arch}
+\end{figure}
+
+Every request to the API is tied to a signed-in user. Figure~\ref{fig:seq-auth}
+shows how a web or mobile client signs in through Better Auth and how each
+protected route resolves the session before running.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.95\linewidth,height=0.62\textheight,keepaspectratio]{media/sequence/01-auth}
+  \caption{Sign-in and authenticated request sequence diagram (Better Auth)}
+  \label{fig:seq-auth}
+\end{figure}
+
+Two critical runtime workflows govern user-perceived latency and network
+efficiency: the asynchronous media ingestion pipeline and the three-tier
+Quick Send transport state machine. As shown in Figure~\ref{fig:seq-upload}, when a
+client uploads a photo, the Express backend computes its SHA-256 digest
+for duplicate detection, parses EXIF capture timestamps and orientation,
+generates WebP tiers with sharp (200 px grid thumbnail, 400 px medium
+thumbnail, 480 px-tall thumbnail for the justified grid, and ≤2048 px
+display image), streams all objects
+to MinIO, persists the media row in PostgreSQL, and immediately returns
+HTTP 201. Only after responding does the background AI queue dispatch
+a downscaled copy to OpenCLIP, YOLO26, and DINOv3, stores the vectors
+and detections, and then classifies the photo from its stored CLIP
+vector.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.95\linewidth,height=0.75\textheight,keepaspectratio]{media/sequence/02-upload-ai}
+  \caption[Media upload and asynchronous AI enrichment sequence diagram]{Media upload and non-blocking asynchronous AI enrichment sequence diagram}
+  \label{fig:seq-upload}
+\end{figure}
+
+Figure~\ref{fig:seq-search} shows the Spotlight search request; its
+scoring is explained in Section~\ref{sec:2.4}.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.95\linewidth,height=0.62\textheight,keepaspectratio]{media/sequence/03-spotlight-search}
+  \caption{Spotlight hybrid search sequence diagram}
+  \label{fig:seq-search}
+\end{figure}
+
+For peer-to-peer sharing (Figure~\ref{fig:seq-quicksend}), Quick Send negotiates SDP offers
+and ICE candidates over the Express WebSocket signaling hub (xfer:host,
+xfer:join, xfer:signal). On the same Wi-Fi LAN or friendly NATs, media
+bytes stream directly between devices over a DTLS-encrypted WebRTC
+DataChannel~\cite{w3c2021webrtc} with zero server bandwidth consumption. If symmetric NAT
+blocks direct connectivity, peers seamlessly fall back to time-limited
+coturn TURN relay credentials. Finally, if no WebRTC connection can be
+established or the receiver opens the link later, the sender encrypts
+file chunks client-side (AES-GCM) and uploads them to MinIO relay
+storage, kept for one day before an automated purge job deletes them.
+Photos already in the library never need these paths: for a friend the
+server copies the stored object, and a link recipient downloads it
+directly from the server.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.95\linewidth,height=0.72\textheight,keepaspectratio]{media/sequence/04-quick-send}
+  \caption[Quick Send sequence diagram]{Quick Send sequence diagram: WebRTC P2P, TURN fallback, and encrypted relay}
+  \label{fig:seq-quicksend}
+\end{figure}
+
+\subsection{Database Design}\label{sec:2.3.1}
+
+The persistence layer runs on PostgreSQL enhanced with the pgcrypto
+and pgvector extensions. Schema provisioning is fully automated at
+backend startup via backend/src/db/migrate.js, which executes Better
+Auth migrations first, applies backend/src/db/schema.sql on an empty
+database, and runs idempotent DDL upgrades for existing deployments. In
+total, the database comprises 33 tables (4 Better Auth identity tables
+and 29 application tables) centered around the media table as the single
+source of truth for every uploaded asset---albums, moments, and
+transfers reference media.id rather than duplicating storage keys.
+Figure~\ref{fig:2.5} illustrates the domain-grouped Entity-Relationship Diagram,
+and Table~\ref{tab:2.5} documents the key tables and indexing strategy. The
+complete column-level ERD of all 33 tables, generated from the live schema
+(\weblink{https://github.com/thangismyname/the-next-gallery-wad/blob/develop/docs/diagrams/schema.dbml}{docs/diagrams/schema.dbml} in the project repository), is available online at
+\weblink{https://dbdiagram.io/d/the_next_gallery-6a8835656440800f52b91449}{dbdiagram.io}, and Appendix~\ref{app:D}
+shows it split by domain.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.95\linewidth,height=0.6\textheight,keepaspectratio]{media/erd/erd-overview}
+  \caption[Domain-level ERD of the 33 PostgreSQL tables]{Domain-level ERD: 33 PostgreSQL tables in 7 domains, edges labelled with the number of foreign keys between domains (column-level diagrams in Appendix~\ref{app:D}; full ERD on \weblink{https://dbdiagram.io/d/the_next_gallery-6a8835656440800f52b91449}{dbdiagram.io})}
+  \label{fig:2.5}
+\end{figure}
+
+\begin{longtable}[]{
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.15}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.225}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.325}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.3}}}
+\caption{Core Database Entities, Columns, and Indexing Strategy}\label{tab:2.5}\\
+\toprule\noalign{}
+\rowcolor{tblhead}
+\begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Domain}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Tables}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Key Columns \& Constraints}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Indexing \& Performance Notes}
+\end{minipage} \\
+\midrule\noalign{}
+\endfirsthead
+\caption[]{Core Database Entities, Columns, and Indexing Strategy (continued)}\\
+\toprule\noalign{}
+\rowcolor{tblhead}
+\begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Domain}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Tables}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Key Columns \& Constraints}
+\end{minipage} & \begin{minipage}[b]{\linewidth}\centering
+\textcolor{tblheadtext}{\bfseries Indexing \& Performance Notes}
+\end{minipage} \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+\textbf{Identity \& Auth} & user, session, account, verification,
+developer\_requests & Better Auth camelCase FKs; user.role, banned,
+banExpires; request status. & Unique email \& session token indexes; ON
+DELETE CASCADE to owned records. \\
+\textbf{Media Core} & media, media\_edits, user\_luts, import\_sessions,
+import\_session\_media & UUID PK, minio\_object, 4 WebP tier keys,
+taken\_at, content\_sha256, deleted\_at, is\_favorite, lat/lng. &
+Partial index on (user\_id, COALESCE(taken\_at, created\_at) DESC) WHERE
+deleted\_at IS NULL; SHA-256 dedup index. \\
+\textbf{AI Vectors \& Tags} & media\_embeddings,
+media\_dino\_embeddings, media\_tags, media\_detections & vector(512)
+OpenCLIP, vector(384) DINOv3, tag confidence, per-tag threshold \& model, YOLO class\_name
+\& normalized bbox (0--1). & pgvector HNSW cosine indexes for top-K
+retrieval; composite (media\_id, tag) keys. \\
+\textbf{Organization} & albums, album\_media, album\_members,
+share\_links, user\_labels, media\_user\_labels & albums.kind
+(\textquotesingle manual\textquotesingle\textbar\textquotesingle smart\textquotesingle),
+smart\_rule JSONB, album\_members.role, share\_links.token +
+max\_views/expires\_at. & Unique (album\_id, media\_id) and (album\_id,
+user\_id); chk\_share\_target enforces album OR media. \\
+\textbf{Social \& Moments} & friendships, moments, moment\_collab,
+moment\_reactions, moment\_memes, meme\_reactions, notifications &
+One row per friendship (requester, addressee, status; chk\_no\_self\_friend); template
+(\textquotesingle single\textquotesingle\textbar\textquotesingle duo\_square\textquotesingle\textbar\textquotesingle trio\_wide\textquotesingle);
+per-user collab slots. & Indexes on requester\_id, addressee\_id, and
+moment visibility/expiry for fast friend-circle feed queries. \\
+\textbf{Quick Send} & transfers, transfer\_files, transfer\_recipients,
+transfer\_relay\_parts, user\_device\_keys & 6-char code, kind (link\textbar direct),
+hashed token, expiry, relay part index, E2EE public device keys. & Indexed by code and
+expires\_at to support fast lookup and scheduled relay purge jobs. \\
+\end{longtable}
+
+\subsection{User Interface Design}\label{sec:2.3.2}
+
+The Next Gallery has two clients built on the same shared services,
+types, and translations (@tng/shared), so a feature behaves the same on
+both and only the screens differ. Before sign-in, both open on a landing
+screen that introduces the AI features (Figure~\ref{fig:landing}): a
+scrolling hero page on the web and swipeable welcome slides with a
+language switch on mobile.
+
+\textbf{Web application.} The web interface is built with React,
+Tailwind CSS, shadcn/ui (Radix UI primitives), and Framer Motion,
+prioritizing visual calm and rapid media scanning. A responsive shell
+adapts between a collapsible desktop Sidebar + Header and a mobile
+BottomBar. The Gallery groups media by capture date using
+window-virtualized rows that load pages in both directions around the
+visible range, a timeline scrubber for jumping to any month, and
+Skeleton placeholders while thumbnails load (Figure~\ref{fig:2.6}a).
+Clicking any asset opens a full-screen Lightbox with progressive
+display-to-original loading, zoom/pan controls, and a Details Panel
+showing AI categories and labels with confidence, YOLO bounding boxes (in
+Developer Mode), and DINOv3 similar photos (Figure~\ref{fig:2.7}a).
+Dedicated views keep specialized workflows out of the main gallery:
+Spotlight Search, a command-palette overlay with scopes (Favorites,
+labels, albums); AI Studio for browsing by category and label; the photo
+editor; Moments, a card-flip feed with a meme wall on the back; Quick
+Send with QR/code pairing and live progress; and the Admin and Developer
+workspaces.
+
+\textbf{Mobile application.} The Expo app uses native navigation with a
+system tab bar (Library, Albums, Camera, Moments, AI Studio) and opens
+Search, the Lightbox, and forms as native screens and sheets. The
+Library uses a recycled list (FlashList) for smooth scrolling on phones
+(Figure~\ref{fig:2.6}b), and the Lightbox supports swipe navigation,
+pinch zoom, and an info sheet with the same AI tags and similar photos
+(Figure~\ref{fig:2.7}b). Mobile-specific features include taking photos
+in the app, saving originals to the phone's Photos library, and two-way
+sync with the device.
+
+Both clients support Vietnamese (default), English, Japanese, and
+Simplified Chinese, and light/dark/system themes; the web app animates
+theme changes with the View Transitions API.
+
+Three workflows are shared by both clients beyond everyday browsing.
+Moving an existing Google Photos library starts in the Takeout import
+screen (Figure~\ref{fig:import}): the web reads the Takeout zip files
+directly, while the phone picks the extracted folder; both list past
+imports with imported, duplicate, and failed counts. Admins get an
+overview of users, storage, 30-day activity, and AI processing coverage
+for every model (Figure~\ref{fig:admin}), and approved Developers open
+the AI Lab, which charts the evaluation results reported in
+Section~\ref{sec:3.2} (Figure~\ref{fig:lab}).
+
+\shotpair{landing}{Landing screen before sign-in}{fig:landing}
+
+\shotpair[Gallery timeline]{gallery}{Gallery timeline grouped by day, with the recent Moments strip above the grid}{fig:2.6}
+
+\shotpair[Lightbox with AI categories and labels]{lightbox}{Lightbox with the details panel: AI categories and labels with confidence (the web view also shows YOLO boxes in Developer Mode)}{fig:2.7}
+
+\shotpair[Google Takeout import]{import}{Google Takeout import with the history of past imports (duplicates are skipped by SHA-256)}{fig:import}
+
+\shotpair[Admin overview]{admin}{Admin overview: platform KPIs, 30-day activity, and AI processing coverage per model}{fig:admin}
+
+\shotpair[Developer AI Lab]{developer}{Developer AI Lab: tagging and search evaluation results charted by AI source}{fig:lab}
+
+\section{AI Pipeline and Security Design}\label{sec:2.4}
+
+A core methodological contribution of The Next Gallery is combining
+three distinct vision models into a unified, calibrated retrieval and
+classification architecture rather than relying on any single black-box
+model:
+
+\begin{itemize}
+  \item \textbf{OpenCLIP (ViT-B/32, laion2b):} Produces L2-normalized 512-dimensional multimodal image and text embeddings. Image vectors power cosine-similarity semantic search in pgvector and feed a lightweight taxonomy classifier predicting 17 high-level categories and 174 Open Images V7 detailed labels. The detailed-label probe is trained on a separate 15,000-image training split and its scores are calibrated with isotonic regression~\cite{guo2017calibration} on a 3,000-image validation split, so displayed confidence percentages faithfully reflect empirical precision.
+  \item \textbf{YOLO26 (Ultralytics):} Detects 80 COCO object categories with normalized bounding boxes {[}x1, y1, x2, y2{]} and per-instance confidence scores. Detections enable exact object-count queries (e.g., “two dogs”), Developer Mode visual overlays, and are combined with CLIP and tags in hybrid Spotlight search.
+  \item \textbf{DINOv3 (ViT-S/16):} Generates L2-normalized 384-dimensional self-supervised visual descriptors focused on fine-grained appearance, layout, and texture rather than semantic captions. Stored in media\_dino\_embeddings, these vectors power the Lightbox “Similar photos” feature (with automatic CLIP fallback when DINO weights are unavailable).
+\end{itemize}
+
+The models are connected to user features through two pipelines.
+\textbf{Indexing} runs in the background for every new photo: the three
+models produce their vectors and detections, and the classifier then
+reads the stored CLIP vector to score the 17 categories (object and scene
+probes plus zero-shot attributes) and the 174 detailed labels (a linear
+probe with isotonic calibration and a per-label threshold chosen for
+precision $\geq$ 0.9). The probability of every tag is stored in
+media\_tags, so the interface can move the confidence threshold without
+re-running any model. \textbf{Querying} happens when a user searches:
+Spotlight parses the query against a Vietnamese, English, and Japanese
+lexicon into tags, objects with counts, labels, and dates, then scores
+each photo from four parts (CLIP similarity normalised per user, tag
+confidence, YOLO confidence and count match, and label confidence) and
+combines them with a weighted geometric mean. Because the mean is
+geometric, a photo must match every part of the query; the CLIP weight
+shrinks as more of the query is understood, so CLIP mainly breaks ties
+for fully understood queries and carries free-form ones. The same scorer
+powers smart albums built from a saved query. Figure~\ref{fig:seq-search} shows
+the full request flow.
+
+Complementing the AI layer is a defense-in-depth security model.
+Authentication is delegated to Better Auth supporting salted
+password hashes, Google and GitHub OAuth 2.0, HTTP-only session cookies
+for web, and for the Expo mobile app the same session cookie kept in
+SecureStore, with OAuth returning through the trusted tng:// deep link (Figure~\ref{fig:seq-auth}). Every Express route enforces Zod schema validation and
+centralized error handling. Because HTML \textless img\textgreater{} and
+\textless video\textgreater{} elements cannot attach custom
+Authorization headers cleanly across cached streams, media streaming
+endpoints issue short-lived HMAC-signed URLs bound to user or
+public-link scope, verified cryptographically on every request. Helmet
+headers, configurable CORS origins, internal-only AI networking, and
+client-side AES-GCM encryption for relay transfers complete the security
+boundary.

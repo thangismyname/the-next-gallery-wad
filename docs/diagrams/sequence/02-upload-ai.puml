@@ -1,0 +1,50 @@
+@startuml
+title Upload and Background AI Pipeline
+autonumber
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+
+actor User
+participant "Web / Mobile\nClient" as FE
+participant "Backend\n(Express)" as BE
+database "MinIO" as S3
+database "PostgreSQL\n+ pgvector" as DB
+queue "AI queue\n(in-process)" as Q
+participant "AI Service\n(FastAPI)" as AI
+
+User -> FE : select photos / videos
+FE -> BE : POST /api/gallery/media\n(multipart, ≤ 20 files, optional meta)
+BE -> BE : SHA-256 of file
+BE -> DB : find same hash for this user
+alt duplicate
+  DB --> BE : existing media
+  BE --> FE : item (duplicate: true)
+else new file
+  BE -> S3 : store original
+  BE -> BE : read EXIF date, build tiers\n(200 / 400 / 480 / 2048 px WebP)
+  BE -> S3 : store thumbnails + display
+  BE -> DB : INSERT media
+  BE -> Q : enqueue (mediaId, display buffer)
+  BE --> FE : 201 media item
+end
+FE --> User : photo appears in the gallery
+
+== Background (2 photos at a time) ==
+Q -> BE : run job
+par CLIP + classification
+  BE -> AI : POST /api/v1/embed/image
+  AI --> BE : 512-d CLIP vector
+  BE -> DB : save media_embeddings
+  BE -> AI : POST /api/v1/tags/predict (stored vector)
+  AI --> BE : 17 categories + 174 labels\n(calibrated confidence)
+  BE -> DB : save media_tags
+else Object detection
+  BE -> AI : POST /api/v1/detect/objects
+  AI --> BE : YOLO26 classes + boxes
+  BE -> DB : save media_detections
+else Visual similarity
+  BE -> AI : POST /api/v1/similarity/embed
+  AI --> BE : 384-d DINOv3 vector
+  BE -> DB : save media_dino_embeddings
+end
+@enduml

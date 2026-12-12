@@ -1,0 +1,46 @@
+@startuml
+title Sign-in and Authenticated Requests (Better Auth)
+autonumber
+skinparam responseMessageBelowArrow true
+
+actor User
+participant "Web Client" as FE
+participant "Mobile Client\n(Expo)" as MO
+participant "Backend\n(Better Auth)" as BE
+participant "Google / GitHub" as OAuth
+database "PostgreSQL" as DB
+
+alt email + password
+  User -> FE : enter email, password
+  FE -> BE : POST /api/auth/sign-in/email
+  BE -> DB : find user + account, verify hash
+  BE -> DB : INSERT session
+  BE --> FE : Set-Cookie (session token)
+else OAuth
+  User -> FE : "Sign in with Google"
+  FE -> BE : POST /api/auth/sign-in/social
+  BE --> FE : redirect URL
+  FE -> OAuth : consent
+  OAuth -> BE : GET /api/auth/callback/google (code)
+  BE -> OAuth : exchange code
+  BE -> DB : upsert user + account, INSERT session
+  BE --> FE : Set-Cookie, redirect to /gallery
+end
+
+opt mobile app
+  MO -> BE : same sign-in endpoints
+  BE --> MO : session token\n(OAuth returns via tng:// deep link)
+  MO -> MO : keep cookie in SecureStore
+end
+
+== Every protected request ==
+FE -> BE : GET /api/gallery/media (cookie)
+BE -> BE : requireAuth → auth.api.getSession(headers)
+BE -> DB : look up session
+alt valid session
+  BE -> BE : req.user = session.user\n(requireAdmin also checks role)
+  BE --> FE : 200 { success, data }
+else missing / expired
+  BE --> FE : 401 UNAUTHORIZED
+end
+@enduml

@@ -1,0 +1,55 @@
+@startuml
+title Quick Send: P2P → TURN → Encrypted Relay
+autonumber
+skinparam responseMessageBelowArrow true
+
+actor Sender
+participant "Sender\nClient" as S
+participant "Backend\n(REST + /ws)" as BE
+database "MinIO" as S3
+participant "Receiver\nClient" as R
+actor Receiver
+
+Sender -> S : pick files, choose friends or link
+S -> S : AES-GCM session key,\nencrypt thumbnails
+opt send to friends
+  S -> BE : GET /api/transfers/keys?userIds=
+  BE --> S : friends' device public keys
+  S -> S : wrap session key per device (ECDH)
+end
+S -> BE : POST /api/transfers
+BE --> S : { id, token, 6-char code }
+S -> BE : WS xfer:host
+BE -> R : xfer:incoming (friends) / link #k= / code
+
+Receiver -> R : open link or enter code
+R -> BE : GET /api/transfers/:id (token)
+BE --> R : file list
+R -> BE : WS xfer:join
+BE -> S : xfer:peer-joined
+
+alt sender online
+  S -> BE : GET /api/transfers/ice
+  BE --> S : STUN + temporary TURN credentials
+  S -> BE : xfer:signal (offer, ICE)
+  BE -> R : forward
+  R -> BE : xfer:signal (answer, ICE)
+  BE -> S : forward
+  S -> R : WebRTC DataChannel\n(direct, or via TURN)
+  note right : server only relays signals,\nfile bytes never pass through it
+else no channel within 15 s or sender offline
+  R -> BE : xfer:relay-request
+  BE -> S : relay request
+  loop each 4 MiB part
+    S -> BE : PUT /:id/files/:fileId/parts/:n (encrypted)
+    BE -> S3 : store part (kept 1 day)
+  end
+  BE -> R : xfer:relay (parts ready)
+  R -> BE : GET /:id/files/:fileId/parts/:n
+  BE --> R : encrypted part
+end
+
+R -> R : decrypt, write to OPFS\n(resumes after reload)
+R -> BE : xfer:report (via = p2p | turn | relay)
+R --> Receiver : save to device or library
+@enduml

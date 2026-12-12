@@ -1,0 +1,43 @@
+@startuml
+title Spotlight Hybrid Search
+autonumber
+skinparam responseMessageBelowArrow true
+
+actor User
+participant "Web / Mobile\nClient" as FE
+participant "Backend\n(Express)" as BE
+participant "AI Service\n(FastAPI)" as AI
+database "PostgreSQL\n+ pgvector" as DB
+
+User -> FE : type "2 con chó trên bãi biển"
+FE -> FE : debounce 400 ms
+par friends, albums, images, objects
+  FE -> BE : GET /api/friends/search?q=
+  FE -> BE : GET /api/gallery/media/albums/search?q=
+  FE -> BE : GET /api/gallery/media/search?q=&mode=hybrid
+  FE -> BE : GET /api/gallery/media/objects/search?q=
+end
+
+== Image search (hybrid) ==
+BE -> BE : parse dates (e.g. "tháng 3 2026")
+opt date or scope given
+  BE -> DB : media ids in that date range / scope
+end
+BE -> BE : parseQuery (vi / en / ja lexicon)\n→ tags, objects + counts, labels, coverage
+BE -> AI : POST /api/v1/embed/text\n("a photo of …")
+AI --> BE : query CLIP vector
+BE -> DB : one SQL over all user photos:\nCLIP margin, tag + label confidence,\nYOLO class counts
+DB --> BE : candidate rows
+BE -> BE : score = weighted geometric mean\n(CLIP weight = 0.5 · (1 − coverage))
+BE -> BE : keep score ≥ 0.5, top 20
+alt no embeddings yet or AI service down
+  BE -> DB : original_filename ILIKE %q%
+end
+BE --> FE : items + score + scoreParts
+
+FE --> User : grouped results\n(match % per photo)
+opt save result
+  User -> FE : "Save as album"
+  FE -> BE : POST /api/albums (smart, query rule)
+end
+@enduml

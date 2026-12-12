@@ -1,0 +1,66 @@
+@startuml system-architecture
+' The Next Gallery: system architecture (clients = feature-based MVVM, backend = feature modules)
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 17
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam packageStyle rectangle
+skinparam rectangleBorderColor #334155
+skinparam packageBorderColor #334155
+skinparam ArrowColor #334155
+skinparam nodesep 30
+skinparam ranksep 40
+top to bottom direction
+
+package "Clients (feature-based MVVM)" as clients #F8FAFC {
+  package "Web app: React + Vite" as web #EFF6FF {
+    rectangle "View\n<features>/<Name>View.tsx + components/" as wView #FFFFFF
+    rectangle "ViewModel\nfeature hooks (useAlbumDetail…)\nTanStack Query + Zustand" as wVM #FFFFFF
+  }
+  package "Mobile app: Expo React Native" as mob #EFF6FF {
+    rectangle "View\n<features>/<Name>Screen.tsx + components/" as mView #FFFFFF
+    rectangle "ViewModel\nfeature hooks (useAlbums…)\nTanStack Query + Zustand" as mVM #FFFFFF
+  }
+  rectangle "Model: @tng/shared\ntypes · API services · stores · i18n · pure utils" as shared #DBEAFE
+}
+
+rectangle "Caddy reverse proxy\nHTTPS (TLS)" as caddy #F1F5F9
+rectangle "Nginx\nweb static files" as nginx #F1F5F9
+
+package "Backend: Node.js + Express, 16 feature modules\nmedia · albums · labels · friends · moments · transfers · imports · profile\nnotifications · luts · developer · lab · admin · auth · health · ai" as be #F0FDF4 {
+  rectangle "Routes\n<module>.routes.js\nauth middleware + Zod <module>.schema.js" as ctrl #FFFFFF
+  rectangle "Services\n<module>.service.js\nbusiness logic + SQL / MinIO" as svc #FFFFFF
+  rectangle "Mapper\n<module>.mapper.js → DTO\n{ success, data }" as mapper #FFFFFF
+  rectangle "WebSocket hub /ws\npresence · notifications · xfer signaling" as ws #FFFFFF
+}
+
+package "Internal Docker network only" as internal #FEFCE8 {
+  rectangle "AI service: Python FastAPI\nOpenCLIP · YOLO26 · DINOv3 · tagger" as ai #FEF9C3
+  database "PostgreSQL + pgvector\n33 tables, HNSW indexes" as pg #FFFFFF
+  database "MinIO (S3)\noriginals · WebP tiers · relay parts" as minio #FFFFFF
+  database "Redis (optional)\nrate-limit store" as redis #FFFFFF
+}
+rectangle "coturn\nSTUN / TURN" as turn #F1F5F9
+
+wView --> wVM : binds
+mView --> mVM : binds
+wVM --> shared
+mVM --> shared
+
+shared --> caddy : REST /api + WS /ws
+caddy --> nginx : /*
+caddy --> ctrl : /api/*
+caddy --> ws : /ws (WebSocket)
+
+ctrl -right-> svc : calls
+svc -right-> mapper : rows
+mapper ..> ctrl : JSON response
+ws -right-> svc : events
+ws -[hidden]down- ctrl
+
+svc --> pg : SQL + vector search
+svc --> minio : objects
+svc --> ai : HTTP (embed / detect / tags)
+ctrl ..> redis : rate limits
+clients ..> turn : WebRTC relay (Quick Send)
+@enduml
